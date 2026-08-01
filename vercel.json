@@ -1,10 +1,5 @@
 {
   "framework": "nextjs",
   "regions": ["iad1"],
-  "crons": [
-    {
-      "path": "/api/email/drip",
-      "schedule": "0 */6 * * *"
-    }
-  ]
+
 }
