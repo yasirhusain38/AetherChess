@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Chess, type Square as ChessSquare } from "chess.js";
-import { FILES, PIECE_DISPLAY, RANKS } from "@/lib/chess/constants";
+import { FILES, RANKS } from "@/lib/chess/constants";
 import { getBoardTheme } from "@/lib/chess/themes";
+import { ChessPiece } from "@/components/chess/ChessPiece";
 import { cn } from "@/lib/utils";
 
 export interface BoardMove {
@@ -263,7 +264,9 @@ function ChessBoardInner({
                 {isLegal && !isCapture && <span className="legal-dot" />}
                 {isLegal && isCapture && <span className="legal-ring" />}
                 {piece && (
-                  <span
+                  <ChessPiece
+                    type={piece.type}
+                    color={piece.color}
                     className={cn(
                       "piece",
                       interactive && piece.color === turn && "piece-draggable",
@@ -271,17 +274,8 @@ function ChessBoardInner({
                     draggable={interactive && piece.color === turn}
                     onDragStart={(e) => onDragStart(sq, e)}
                     onDragEnd={() => setDragSq(null)}
-                    style={{
-                      color: piece.color === "w" ? "#f8fafc" : "#0f172a",
-                      textShadow:
-                        piece.color === "w"
-                          ? "0 1px 0 #94a3b8, 0 2px 4px rgba(0,0,0,0.45)"
-                          : "0 1px 0 #334155, 0 2px 3px rgba(0,0,0,0.35)",
-                      opacity: dragSq === sq ? 0.35 : 1,
-                    }}
-                  >
-                    {PIECE_DISPLAY[`${piece.color}${piece.type}`]}
-                  </span>
+                    style={{ opacity: dragSq === sq ? 0.35 : 1 }}
+                  />
                 )}
               </button>
             );

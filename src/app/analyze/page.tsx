@@ -12,7 +12,14 @@ import {
   MistakeTimeline,
   QualityBars,
 } from "@/components/ui/Charts";
-import { classifyGame, classColor, classLabel } from "@/lib/chess/analysis";
+import {
+  classifyGame,
+  classColor,
+  classLabel,
+  classPillClass,
+  gradeCounts,
+} from "@/lib/chess/analysis";
+import { GameImportHub } from "@/components/analyze/GameImportHub";
 import { analyzePosition, formatEval } from "@/lib/chess/engine";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { useSettings } from "@/lib/hooks/useSettings";
@@ -196,15 +203,22 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
           {current && (
             <div className="panel p-4 space-y-1 max-w-[600px]">
               <div className="flex items-center gap-2">
-                <span
-                  className="text-sm font-semibold"
-                  style={{ color: classColor(current.classification) }}
-                >
+                <span className={`grade-pill ${classPillClass(current.classification)}`}>
                   {classLabel(current.classification)}
                 </span>
                 <span className="font-mono text-sm">{current.san}</span>
               </div>
               <p className="text-sm text-[var(--text-muted)]">{current.comment}</p>
+            </div>
+          )}
+
+          {summary && (
+            <div className="flex flex-wrap gap-2 max-w-[600px]">
+              {gradeCounts(summary.moves).map((g) => (
+                <span key={g.key} className={`grade-pill ${g.pill}`}>
+                  {g.label} {g.count}
+                </span>
+              ))}
             </div>
           )}
 
@@ -259,10 +273,19 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
         </div>
 
         <div className="space-y-4">
+          <GameImportHub
+            embedded
+            onPgn={(text) => {
+              setPgn(text);
+              setCursor(0);
+              setActiveGameId("");
+            }}
+          />
+
           <div className="panel p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 section-title">
-                <Upload size={12} /> Import PGN
+                <Upload size={12} /> Or paste PGN
               </div>
               <label className="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
                 <input

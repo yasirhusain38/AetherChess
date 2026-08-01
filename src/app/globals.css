@@ -1,30 +1,37 @@
 @import "tailwindcss";
 
+/* Chessigma-inspired product UI — dark slate + chess-green (Aether brand) */
 :root {
-  --bg-void: #0c100c;
-  --bg-panel: #141c14;
-  --bg-elevated: #1a2418;
-  --bg-glass: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-void: #0d1117;
+  --bg-panel: #161b22;
+  --bg-elevated: #1c2330;
+  --bg-glass: rgba(255, 255, 255, 0.05);
+  --border-subtle: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text-primary: #f4f6fa;
-  --text-muted: #8b93a7;
-  --text-dim: #5c6478;
+  --text-primary: #f0f3f6;
+  --text-muted: #8b949e;
+  --text-dim: #6e7681;
   --accent: #81b64c;
-  --accent-2: #c9a227;
-  --accent-glow: rgba(129, 182, 76, 0.25);
-  --success: #81b64c;
-  --warning: #f5c542;
-  --danger: #ff5c7a;
-  --brilliant: #e8c547;
-  --board-light: #eeeed2;
-  --board-dark: #769656;
-  --board-hl-from: rgba(129, 182, 76, 0.45);
-  --board-hl-to: rgba(201, 162, 39, 0.35);
+  --accent-2: #a3d977;
+  --accent-glow: rgba(129, 182, 76, 0.28);
+  --success: #3fa34d;
+  --warning: #f0b429;
+  --danger: #e35d6a;
+  --brilliant: #26c9a8;
+  --sigma: #26c9a8;
+  --awesome: #5b8def;
+  --nice: #81b64c;
+  --clown: #e35d6a;
+  --board-light: #ebecd0;
+  --board-dark: #739552;
+  --board-hl-from: rgba(129, 182, 76, 0.5);
+  --board-hl-to: rgba(38, 201, 168, 0.35);
   --board-legal: rgba(61, 220, 151, 0.55);
-  --board-capture: rgba(255, 92, 122, 0.55);
+  --board-capture: rgba(227, 93, 106, 0.55);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --header-h: 56px;
+  --radius-lg: 14px;
 }
 
 @theme inline {
@@ -65,9 +72,8 @@ body {
 /* Ambient background */
 .aether-bg {
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(129, 182, 76, 0.08), transparent 55%),
-    radial-gradient(900px 500px at 90% 0%, rgba(201, 162, 39, 0.1), transparent 50%),
-    radial-gradient(800px 400px at 50% 100%, rgba(61, 220, 151, 0.05), transparent 45%),
+    radial-gradient(1000px 500px at 15% -5%, rgba(129, 182, 76, 0.07), transparent 55%),
+    radial-gradient(800px 400px at 90% 0%, rgba(38, 201, 168, 0.06), transparent 50%),
     var(--bg-void);
 }
 
@@ -81,7 +87,83 @@ body {
 .panel {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
+}
+
+/* Grade pills — Chessigma-style report badges */
+.grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+.grade-sigma { color: #061018; background: var(--sigma); }
+.grade-awesome { color: #fff; background: var(--awesome); }
+.grade-best { color: #061018; background: var(--accent); }
+.grade-nice { color: #061018; background: var(--nice); }
+.grade-good { color: #c8e6c9; background: rgba(129, 182, 76, 0.2); border-color: rgba(129, 182, 76, 0.35); }
+.grade-book { color: #b0bec5; background: rgba(176, 190, 197, 0.15); border-color: rgba(176, 190, 197, 0.3); }
+.grade-inaccuracy { color: #061018; background: var(--warning); }
+.grade-mistake { color: #fff; background: #ff8a4c; }
+.grade-clown { color: #fff; background: var(--clown); }
+
+.tab-bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+.tab-item {
+  flex: 1;
+  text-align: center;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: none;
+  background: transparent;
+}
+.tab-item:hover { color: var(--text-primary); }
+.tab-item-active {
+  color: #061018;
+  background: var(--accent);
+  box-shadow: 0 2px 12px var(--accent-glow);
+}
+
+.streak-week {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.streak-day {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 6px;
+  font-size: 0.55rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  border: 1px solid var(--border-subtle);
+}
+.streak-day-on {
+  background: rgba(129, 182, 76, 0.25);
+  color: var(--accent-2);
+  border-color: rgba(129, 182, 76, 0.45);
+}
+.streak-day-today {
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .btn {
@@ -275,18 +357,20 @@ body {
   top: 2px;
 }
 
-.piece {
-  width: 88%;
-  height: 88%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(1.4rem, 5.5vw, 3.2rem);
+/* Lichess cburnett pieces — full square, light shadow like lichess.org */
+.piece,
+.chess-piece-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
   line-height: 1;
   cursor: grab;
   transition: transform 0.12s ease;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
   z-index: 2;
+  pointer-events: auto;
+  -webkit-user-drag: element;
 }
 
 .piece:active {
@@ -398,10 +482,9 @@ body {
 /* ========== Aether Brand + Motion System ========== */
 :root {
   --brand-ink: #061018;
-  --brand-aurora: linear-gradient(135deg, #81b64c 0%, #a3c76a 45%, #c9a227 100%);
-  --brand-mesh: radial-gradient(ellipse at 20% 0%, rgba(110,231,255,0.12), transparent 50%),
-    radial-gradient(ellipse at 80% 10%, rgba(167,139,250,0.14), transparent 45%),
-    radial-gradient(ellipse at 50% 100%, rgba(61,220,151,0.06), transparent 40%);
+  --brand-aurora: linear-gradient(135deg, #81b64c 0%, #a3d977 55%, #26c9a8 100%);
+  --brand-mesh: radial-gradient(ellipse at 15% 0%, rgba(129,182,76,0.1), transparent 50%),
+    radial-gradient(ellipse at 85% 10%, rgba(38,201,168,0.08), transparent 45%);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 140ms;

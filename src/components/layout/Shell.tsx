@@ -1,59 +1,95 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  Brain,
+  Calculator,
+  ChevronDown,
   Compass,
   Crosshair,
   Eye,
   Gamepad2,
   GraduationCap,
   Home,
+  LayoutGrid,
   Medal,
+  Newspaper,
   Settings,
   Sparkles,
   Swords,
   Trophy,
   Users,
+  Wrench,
+  Wifi,
 } from "lucide-react";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { EngagementBar } from "@/components/growth/EngagementBar";
 import { NotificationBell } from "@/components/growth/NotificationBell";
 import { OnboardingModal } from "@/components/growth/OnboardingModal";
+import { StreakWeek } from "@/components/growth/StreakWeek";
 import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Home", icon: Home },
+  { href: "/review", label: "Review", icon: Sparkles },
+  { href: "/train", label: "Train", icon: GraduationCap, badge: "NEW" },
+  { href: "/supercoach", label: "Supercoach", icon: Brain },
   { href: "/play", label: "Play", icon: Swords },
   { href: "/scout", label: "Scout", icon: Crosshair },
-  { href: "/train", label: "Train", icon: GraduationCap },
-  { href: "/analyze", label: "Analyze", icon: Sparkles },
-  { href: "/tournaments", label: "Events", icon: Trophy },
-  { href: "/explore", label: "Explore", icon: Compass },
+];
+
+const TOOLS = [
+  { href: "/tools/analysis", label: "Analysis board", icon: Sparkles },
+  { href: "/tools/editor", label: "Board editor", icon: LayoutGrid },
+  { href: "/tools/next-move", label: "Next move", icon: Compass },
+  { href: "/tools/elo-calculator", label: "Elo calculator", icon: Calculator },
+  { href: "/openings", label: "Opening trainer", icon: BookOpen },
+  { href: "/tools", label: "All tools", icon: Wrench },
 ];
 
 const MORE_LINKS = [
-  { href: "/watch", label: "Watch", icon: Eye },
-  { href: "/clubs", label: "Clubs", icon: Users },
+  { href: "/play/live", label: "Live", icon: Wifi },
   { href: "/leaderboard", label: "Ladder", icon: Medal },
+  { href: "/blog", label: "Blog", icon: Newspaper },
+  { href: "/tournaments", label: "Events", icon: Trophy },
+  { href: "/explore", label: "Explorer", icon: Compass },
   { href: "/studies", label: "Studies", icon: BookOpen },
+  { href: "/clubs", label: "Clubs", icon: Users },
+  { href: "/watch", label: "Watch", icon: Eye },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 const HIDE_CHROME = ["/login", "/signup"];
 
+function navActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  if (href === "/play")
+    return (
+      pathname === "/play" ||
+      (pathname.startsWith("/play/") && !pathname.startsWith("/play/live"))
+    );
+  if (href === "/review") return pathname.startsWith("/review") || pathname.startsWith("/analyze");
+  return pathname.startsWith(href);
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const minimal = HIDE_CHROME.some((p) => pathname.startsWith(p));
+  const [toolsOpen, setToolsOpen] = useState(false);
 
   useEffect(() => {
     touchSession();
   }, []);
+
+  useEffect(() => {
+    setToolsOpen(false);
+  }, [pathname]);
 
   if (minimal) {
     return (
@@ -64,26 +100,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const toolsActive = pathname.startsWith("/tools") || pathname.startsWith("/openings");
+
   return (
     <div className="aether-bg min-h-dvh flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-white/5 bg-[#0c100c]/92 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4">
+      <header className="sticky top-0 z-40 border-b border-white/5 bg-[#0d1117]/94 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
             <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-xl text-sm group-hover:scale-105 transition-transform">
               Æ
             </span>
-            <div className="leading-tight">
+            <div className="leading-tight hidden sm:block">
               <div className="text-sm font-semibold tracking-wide">AETHER</div>
-              <div className="text-[10px] text-[var(--text-dim)] hidden sm:block">
-                Free chess OS · Scout deeper
+              <div className="text-[10px] text-[var(--text-dim)]">
+                Free analysis · like Chessigma, deeper prep
               </div>
             </div>
           </Link>
 
-          <nav className="hidden xl:flex items-center gap-0.5" aria-label="Primary">
+          <nav className="hidden lg:flex items-center gap-0.5" aria-label="Primary">
             {NAV.map((item) => {
-              const active =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+              const active = navActive(pathname, item.href);
               const Icon = item.icon;
               return (
                 <Link
@@ -98,30 +135,56 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon size={15} />
                   {item.label}
+                  {"badge" in item && item.badge && (
+                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
               );
             })}
+
+            <div className="relative">
+              <button
+                type="button"
+                className={cn(
+                  "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-all",
+                  toolsActive
+                    ? "bg-white/10 text-white"
+                    : "text-[var(--text-muted)] hover:text-white hover:bg-white/5",
+                )}
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-expanded={toolsOpen}
+              >
+                <Wrench size={15} />
+                Tools
+                <ChevronDown size={14} className={cn("transition-transform", toolsOpen && "rotate-180")} />
+              </button>
+              {toolsOpen && (
+                <div className="absolute top-full left-0 mt-1 w-56 panel p-1.5 shadow-2xl z-50">
+                  {TOOLS.map((t) => {
+                    const Icon = t.icon;
+                    return (
+                      <Link
+                        key={t.href}
+                        href={t.href}
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-muted)] hover:bg-white/5 hover:text-white"
+                      >
+                        <Icon size={15} className="text-amber-400/90" />
+                        {t.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
-          <div className="flex items-center gap-1.5">
-            <CommandPalette />
-            <div className="hidden md:flex items-center gap-0.5">
-              {MORE_LINKS.slice(0, 3).map((item) => {
-                const active = pathname.startsWith(item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn("btn btn-ghost !p-2", active && "bg-white/10 text-white")}
-                    title={item.label}
-                    aria-label={item.label}
-                  >
-                    <Icon size={17} />
-                  </Link>
-                );
-              })}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="hidden md:block">
+              <StreakWeek compact />
             </div>
+            <CommandPalette />
             <NotificationBell />
             <Link
               href="/settings"
@@ -145,31 +208,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       <main
         key={pathname}
-        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 md:pb-8 page-enter"
+        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter"
       >
         {children}
       </main>
 
-      <nav className="xl:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/5 bg-[#0c100c]/92 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-lg items-stretch justify-between px-1 py-1.5 overflow-x-auto">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/5 bg-[#0d1117]/94 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-lg items-stretch justify-between px-1 py-1.5">
           {[
-            NAV[0],
-            NAV[1],
-            NAV[2],
-            NAV[3],
-            NAV[5],
-            { href: "/settings", label: "More", icon: Settings },
+            { href: "/review", label: "Review", icon: Sparkles },
+            { href: "/train", label: "Train", icon: GraduationCap },
+            { href: "/supercoach", label: "Coach", icon: Brain },
+            { href: "/play", label: "Play", icon: Swords },
+            { href: "/scout", label: "Scout", icon: Crosshair },
+            { href: "/tools", label: "Tools", icon: Wrench },
           ].map((item) => {
-            const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const active = navActive(pathname, item.href) || (item.href === "/tools" && toolsActive);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-medium min-w-[3.2rem] transition-colors",
-                  active ? "text-amber-400" : "text-[var(--text-dim)]",
+                  "flex flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-[10px] font-medium min-w-[3rem] transition-colors",
+                  active ? "text-emerald-400" : "text-[var(--text-dim)]",
                 )}
               >
                 <Icon size={18} />
@@ -179,6 +241,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+
+      {/* More links strip for desktop overflow */}
+      <div className="hidden xl:block fixed bottom-4 right-4 z-30">
+        <details className="panel p-0 overflow-hidden">
+          <summary className="px-3 py-2 text-xs cursor-pointer text-[var(--text-muted)] list-none flex items-center gap-1">
+            More <ChevronDown size={12} />
+          </summary>
+          <div className="border-t border-white/5 p-1.5 min-w-[160px]">
+            {MORE_LINKS.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-muted)] hover:bg-white/5 hover:text-white"
+              >
+                <l.icon size={13} />
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        </details>
+      </div>
 
       <OnboardingModal />
       <ToastRewardHost />

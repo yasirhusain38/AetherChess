@@ -194,24 +194,84 @@ export function classifyGame(pgnOrHistory: string[] | string): GameSummary {
 export function classColor(c: MoveClass): string {
   switch (c) {
     case "brilliant":
-      return "var(--brilliant)";
+      return "var(--sigma)";
     case "great":
+      return "var(--awesome)";
     case "best":
       return "var(--accent)";
     case "excellent":
     case "good":
+      return "var(--nice)";
     case "book":
-      return "var(--success)";
+      return "#90a4ae";
     case "inaccuracy":
       return "var(--warning)";
     case "mistake":
-      return "#ff9f43";
+      return "#ff8a4c";
     case "blunder":
     case "miss":
-      return "var(--danger)";
+      return "var(--clown)";
   }
 }
 
+/** Chessigma-style labels (Sigma → Clown) for report UI */
 export function classLabel(c: MoveClass): string {
-  return c.charAt(0).toUpperCase() + c.slice(1);
+  const map: Record<MoveClass, string> = {
+    brilliant: "Sigma",
+    great: "Awesome",
+    best: "Best",
+    excellent: "Nice",
+    good: "Good",
+    book: "Book",
+    inaccuracy: "Inaccuracy",
+    mistake: "Mistake",
+    blunder: "Clown",
+    miss: "Miss",
+  };
+  return map[c] ?? c;
+}
+
+export function classPillClass(c: MoveClass): string {
+  switch (c) {
+    case "brilliant":
+      return "grade-sigma";
+    case "great":
+      return "grade-awesome";
+    case "best":
+      return "grade-best";
+    case "excellent":
+    case "good":
+      return "grade-nice";
+    case "book":
+      return "grade-book";
+    case "inaccuracy":
+      return "grade-inaccuracy";
+    case "mistake":
+      return "grade-mistake";
+    case "blunder":
+    case "miss":
+      return "grade-clown";
+  }
+}
+
+export function gradeCounts(moves: { classification: MoveClass }[]) {
+  const order: MoveClass[] = [
+    "brilliant",
+    "great",
+    "best",
+    "excellent",
+    "good",
+    "book",
+    "inaccuracy",
+    "mistake",
+    "blunder",
+    "miss",
+  ];
+  const c: Partial<Record<MoveClass, number>> = {};
+  for (const m of moves) {
+    c[m.classification] = (c[m.classification] ?? 0) + 1;
+  }
+  return order
+    .filter((k) => (c[k] ?? 0) > 0)
+    .map((k) => ({ key: k, label: classLabel(k), count: c[k]!, pill: classPillClass(k) }));
 }

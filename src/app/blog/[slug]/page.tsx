@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { allPosts, getPost } from "@/lib/blog/posts";
+import { pageMeta } from "@/lib/seo";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateStaticParams() {
+  return allPosts().map((p) => ({ slug: p.slug }));
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params;
+  const post = getPost(slug);
+  if (!post) return {};
+  return pageMeta({
+    title: post.title,
+    description: post.description,
+    path: `/blog/${post.slug}`,
+    keywords: post.keywords,
+  });
+}
+
+function renderBody(body: string) {
+  const lines = body.trim().split("\n");
+  const nodes: React.ReactNode[] = [];
+  let buf: string[] = [];
+  const flushP = () => {
+    const t = buf.join(" ").trim();
+    if (t) nodes.push(
+      <p key={nodes.length} className="text-[var(--text-muted)] leading-relaxed mb-4">
+        {t}
+      </p>,
+    );
+    buf = [];
+  };
+  for (const line of lines) {
+    if (line.startsWith("## ")) {
+      flushP();
+      nodes.push(
+        <h2 key={nodes.length} className="text-xl font-semibold text-white mt-8 mb-3">
+          {line.replace(/^## /, "")}
+        </h2>,
+      );
+    } else if (line.trim() === "") {
+      flushP();
+    } else if (line.trim().startsWith("- ")) {
+      flushP();
+      nodes.push(
+        <li key={nodes.length} className="ml-5 list-disc text-[var(--text-muted)] mb-1">
+          {line.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, "$1")}
+        </li>,
+      );
+    } else if (/^\d+\.\s/.test(line.trim())) {
+      flushP();
+      nodes.push(
+        <li key={nodes.length} className="ml-5 list-decimal text-[var(--text-muted)] mb-1">
+          {line.replace(/^\d+\.\s/, "").replace(/\*\*(.*?)\*\*/g, "$1")}
+        </li>,
+      );
+    } else {
+      buf.push(line.trim());
+    }
+  }
+  flushP();
+  return nodes;
+}
+
+export default async function BlogPostPage({ params }: Props) {
+  const { slug } = await params;
+  const post = getPost(slug);
+  if (!post) notFound();
+
+  return (
+    <article className="max-w-2xl mx-auto page-enter space-y-6">
+      <Link href="/blog" className="text-xs text-amber-400 hover:underline">
+        ← All articles
+      </Link>
+      <header className="space-y-3">
+        <div className="text-[11px] text-[var(--text-dim)]">
+          {post.date} · {post.readMinutes} min read
+        </div>
+        <h1 className="text-3xl font-semibold leading-tight">{post.title}</h1>
+        <p className="text-[var(--text-muted)]">{post.description}</p>
+      </header>
+      <div className="panel p-6 sm:p-8">{renderBody(post.body)}</div>
+      <div className="panel p-5 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+        <div>
+          <div className="font-semibold">Try it on Aether</div>
+          <p className="text-xs text-[var(--text-muted)]">Free Scout · Analyze · Play</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/scout" className="btn btn-primary !text-sm">
+            Scout
+          </Link>
+          <Link href="/play" className="btn btn-secondary !text-sm">
+            Play
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}

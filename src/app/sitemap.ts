@@ -1,0 +1,49 @@
+import type { MetadataRoute } from "next";
+import { allPosts } from "@/lib/blog/posts";
+
+const SITE = "https://aether.chess";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const staticPaths = [
+    "",
+    "/play",
+    "/play/live",
+    "/scout",
+    "/analyze",
+    "/review",
+    "/train",
+    "/supercoach",
+    "/openings",
+    "/tools",
+    "/tools/analysis",
+    "/tools/editor",
+    "/tools/next-move",
+    "/tools/elo-calculator",
+    "/explore",
+    "/blog",
+    "/leaderboard",
+    "/tournaments",
+    "/studies",
+    "/clubs",
+    "/watch",
+    "/signup",
+    "/login",
+  ];
+
+  const now = new Date();
+  const staticEntries: MetadataRoute.Sitemap = staticPaths.map((path) => ({
+    url: `${SITE}${path}`,
+    lastModified: now,
+    changeFrequency: path === "" || path === "/blog" ? "weekly" : "monthly",
+    priority: path === "" ? 1 : path === "/scout" || path === "/play" ? 0.9 : 0.7,
+  }));
+
+  const blogEntries: MetadataRoute.Sitemap = allPosts().map((p) => ({
+    url: `${SITE}/blog/${p.slug}`,
+    lastModified: new Date(p.date),
+    changeFrequency: "monthly" as const,
+    priority: 0.75,
+  }));
+
+  return [...staticEntries, ...blogEntries];
+}

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Chess } from "chess.js";
-import { Bot, Flag, History, RotateCcw, Users, User } from "lucide-react";
+import { Bot, Flag, History, RotateCcw, Users, User, Wifi } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { PromotionPicker } from "@/components/chess/PromotionPicker";
 import {
@@ -556,6 +556,18 @@ function PlayInner() {
       {phase === "lobby" ? (
         <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-6">
           <div className="panel p-5 space-y-5">
+            <Link
+              href="/play/live"
+              className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 hover:border-emerald-400/50 transition-colors"
+            >
+              <Wifi className="text-emerald-300 shrink-0" size={22} />
+              <div className="min-w-0">
+                <div className="font-semibold text-sm text-emerald-100">Live multiplayer</div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Create a room · share code · play friends in real time
+                </p>
+              </div>
+            </Link>
             <div>
               <div className="section-title mb-2">Mode</div>
               <div className="grid sm:grid-cols-3 gap-2">

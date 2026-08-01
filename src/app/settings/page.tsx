@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { BookOpen, Compass, Settings, Volume2, LogIn } from "lucide-react";
+import { BookOpen, Compass, Medal, Newspaper, Settings, Volume2, LogIn, Wifi } from "lucide-react";
 import { Chess } from "chess.js";
 import { ChessBoard } from "@/components/chess/ChessBoard";
+import { EmailCapture } from "@/components/growth/EmailCapture";
 import { BOARD_THEMES } from "@/lib/chess/themes";
 import { playSound } from "@/lib/chess/sound";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
@@ -193,9 +194,20 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      <EmailCapture />
+
       <div className="panel p-5 space-y-3">
         <div className="section-title">More</div>
         <div className="grid sm:grid-cols-2 gap-2">
+          <Link href="/play/live" className="btn btn-secondary justify-start">
+            <Wifi size={16} /> Live multiplayer
+          </Link>
+          <Link href="/leaderboard" className="btn btn-secondary justify-start">
+            <Medal size={16} /> Leaderboard & friends
+          </Link>
+          <Link href="/blog" className="btn btn-secondary justify-start">
+            <Newspaper size={16} /> Blog & guides
+          </Link>
           <Link href="/explore" className="btn btn-secondary justify-start">
             <Compass size={16} /> Opening explorer
           </Link>
@@ -210,9 +222,6 @@ export default function SettingsPage() {
           </Link>
           <Link href="/tournaments" className="btn btn-secondary justify-start">
             Tournaments
-          </Link>
-          <Link href="/leaderboard" className="btn btn-secondary justify-start">
-            Leaderboard
           </Link>
           <Link href="/clubs" className="btn btn-secondary justify-start">
             Clubs

@@ -51,6 +51,55 @@ export default function ScoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusLine, setStatusLine] = useState("");
   const [meta, setMeta] = useState<string>("");
+  const [sharing, setSharing] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  const shareCard = async () => {
+    if (!report) return;
+    setSharing(true);
+    setShareUrl(null);
+    try {
+      const r = await fetch("/api/scout/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: report.username,
+          source: report.platforms[0] || "aether",
+          ratings: report.ratings,
+          oracleScore: ultra?.oracleScore ?? report.stalkerScore,
+          prepScore: report.prepScore,
+          stalkerScore: report.stalkerScore,
+          winRate: Math.round(
+            (report.openings.reduce((a, o) => a + o.score * o.games, 0) /
+              Math.max(1, report.openings.reduce((a, o) => a + o.games, 0))) ||
+              50,
+          ),
+          gamesAnalyzed: report.gamesAnalyzed,
+          headline: ultra?.battlePlan.headline || report.summary,
+          openings: report.openings.slice(0, 5).map((o) => ({
+            name: o.name,
+            as: o.as,
+            score: o.score,
+            games: o.games,
+          })),
+          tips: report.prepTips.slice(0, 4),
+          weaknesses: report.weaknesses.slice(0, 4).map((w) => ({
+            title: w.title,
+            severity: w.severity,
+          })),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Share failed");
+      setShareUrl(d.url as string);
+      emitRewardToast({ gain: 15, reason: "Scout card shared" });
+      router.push(d.url as string);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Share failed");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const runScout = async (name?: string) => {
     const q = (name ?? query).trim().replace(/^@/, "").replace(/\/+$/, "");
@@ -432,15 +481,17 @@ export default function ScoutPage() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(
-                      `Aether Scout @${report.username} — Prep ${report.prepScore}/100 · ${report.prepTips[0]}`,
-                    );
-                  }}
+                  disabled={sharing}
+                  onClick={() => void shareCard()}
                 >
                   <Share2 size={16} />
-                  Copy
+                  {sharing ? "Publishing…" : "Share card"}
                 </button>
+                {shareUrl && (
+                  <Link href={shareUrl} className="btn btn-ghost !text-xs">
+                    Open card
+                  </Link>
+                )}
               </div>
             </div>
 

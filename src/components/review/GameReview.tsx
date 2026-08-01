@@ -1,0 +1,330 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import { Loader2, FlipHorizontal2 } from "lucide-react";
+import { useReviewStore } from "@/store/reviewStore";
+import { ReviewBoard, ReviewEvalBar } from "./ReviewBoard";
+import { MoveNavigator } from "./MoveNavigator";
+import { ReportTab } from "./ReportTab";
+import { AnalysisTab } from "./AnalysisTab";
+import { InsightsTab } from "./InsightsTab";
+import { KnightMark } from "@/components/chess/ChessPiece";
+import { cn } from "@/lib/utils";
+
+const DEMO_PGN = `[Event "Aether Demo"]
+[Site "Aether"]
+[White "You"]
+[Black "Rival"]
+[WhiteElo "1420"]
+[BlackElo "1380"]
+[Result "1-0"]
+[ECO "C50"]
+[Opening "Italian Game"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Bxc3 9. d5 Bf6 10. Re1 Ne7 11. Rxe4 d6 12. Bg5 Bxg5 13. Nxg5 O-O 14. Nxh7 Kxh7 15. Qh5+ Kg8 16. Rh4 f5 17. Qh7+ Kf7 18. Rh6 Rg8 19. Re1 Qf8 20. Bb5 Rh8 21. Qxh8 gxh6 22. Qh7+ Kf6 23. Rxe7 Qxe7 24. Qxh6+ Kf7 25. Qh7+ Kf6 26. Qh6+ Kf7 27. Qh7+ Kf8 28. Qh8+ Kf7 29. Qh7+ Ke8 30. Qh8+ Qf8 31. Qh5+ Kd8 32. Qh4+ Kc8 33. Ba6 bxa6 34. Qe7 Qxe7 35. h4 Qe1+ 36. Kh2 Qxf2 37. h5 Qxd5 38. h6 Qh5+ 39. Kg1 Qxh6 40. g4 Qxg4+ 41. Kf2 Qd4+ 42. Ke2 Qxb2+ 43. Kd3 Qxa2 44. Kc3 Qc4+ 45. Kd2 Qd4+ 46. Kc2 Qc4+ 47. Kd2 Qd4+ 48. Kc1 Qc3+ 49. Kd1 Qd3+ 50. Kc1 Qc3+ 51. Kd1 1/2-1/2`;
+
+// shorter cleaner demo for nicer first load
+const SHORT_DEMO = `[Event "Rated Blitz"]
+[White "PlayerOne"]
+[Black "PlayerTwo"]
+[WhiteElo "1650"]
+[BlackElo "1620"]
+[Result "1-0"]
+[ECO "B20"]
+[Opening "Sicilian Defense"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 8. f3 Be7 9. Qd2 O-O 10. O-O-O Nbd7 11. g4 b5 12. g5 b4 13. Ne2 Ne8 14. f4 a5 15. f5 a4 16. fxe6 axb3 17. cxb3 fxe6 18. Kb1 Nc7 19. Ng3 d5 20. exd5 Nxd5 21. Bc4 Nxe3 22. Qxe3 Qc7 23. Bxe6+ Kh8 24. Nf5 Bc5 25. Qe4 Nf6 26. gxf6 Bxf5 27. Qxf5 gxf6 28. Rhg1 Rad8 29. Rxd8 Rxd8 30. Qg6 1-0`;
+
+export function GameReview({ initialPgn }: { initialPgn?: string }) {
+  const status = useReviewStore((s) => s.status);
+  const progress = useReviewStore((s) => s.progress);
+  const progressMsg = useReviewStore((s) => s.progressMsg);
+  const error = useReviewStore((s) => s.error);
+  const result = useReviewStore((s) => s.result);
+  const cursor = useReviewStore((s) => s.cursor);
+  const tab = useReviewStore((s) => s.tab);
+  const orientation = useReviewStore((s) => s.orientation);
+  const showBestArrow = useReviewStore((s) => s.showBestArrow);
+  const depth = useReviewStore((s) => s.depth);
+
+  const setTab = useReviewStore((s) => s.setTab);
+  const setCursor = useReviewStore((s) => s.setCursor);
+  const setOrientation = useReviewStore((s) => s.setOrientation);
+  const setShowBestArrow = useReviewStore((s) => s.setShowBestArrow);
+  const setDepth = useReviewStore((s) => s.setDepth);
+  const loadPgnAndAnalyze = useReviewStore((s) => s.loadPgnAndAnalyze);
+  const fenAtCursor = useReviewStore((s) => s.fenAtCursor);
+  const lastMoveAtCursor = useReviewStore((s) => s.lastMoveAtCursor);
+  const arrowsAtCursor = useReviewStore((s) => s.arrowsAtCursor);
+
+  useEffect(() => {
+    if (initialPgn?.trim()) {
+      void loadPgnAndAnalyze(initialPgn);
+    }
+  }, [initialPgn, loadPgnAndAnalyze]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        useReviewStore.getState().step(-1);
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        useReviewStore.getState().step(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const fen = fenAtCursor();
+  const lastMove = lastMoveAtCursor();
+  const arrows = arrowsAtCursor();
+
+  const scoreCp = useMemo(() => {
+    if (!result) return 0;
+    if (cursor <= 0) return result.evalGraph[0] ?? 0;
+    return result.evalGraph[cursor] ?? result.moves[cursor - 1]?.evalCp ?? 0;
+  }, [result, cursor]);
+
+  if (status === "idle") {
+    return (
+      <IdleReview
+        depth={depth}
+        setDepth={setDepth}
+        onAnalyze={(pgn) => void loadPgnAndAnalyze(pgn)}
+        onDemo={() => void loadPgnAndAnalyze(SHORT_DEMO)}
+      />
+    );
+  }
+
+  if (status === "loading-engine" || status === "analyzing") {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 page-enter">
+        <KnightMark className="w-24 h-24 animate-pulse-soft" />
+        <div className="text-lg font-semibold">Analyzing your game…</div>
+        <p className="text-sm text-[var(--text-muted)]">{progressMsg}</p>
+        <div className="w-64 h-2 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="flex items-center gap-2 text-xs text-[var(--text-dim)]">
+          <Loader2 className="animate-spin" size={14} />
+          Deep review · strength {depth}
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="panel p-8 text-center space-y-3 max-w-md mx-auto">
+        <h2 className="text-xl font-semibold">Analysis failed</h2>
+        <p className="text-sm text-[var(--danger)]">{error}</p>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void loadPgnAndAnalyze(SHORT_DEMO)}
+        >
+          Try demo game
+        </button>
+      </div>
+    );
+  }
+
+  if (!result) return null;
+
+  return (
+    <div className="page-enter space-y-3">
+      {/* Header strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-xs text-[var(--text-dim)] uppercase tracking-wider font-semibold">
+            Game Review
+          </div>
+          <h1 className="text-lg sm:text-xl font-semibold">
+            {result.white.name}{" "}
+            <span className="text-[var(--text-dim)] font-normal">vs</span> {result.black.name}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost !p-2"
+            title="Flip board"
+            onClick={() =>
+              setOrientation(orientation === "white" ? "black" : "white")
+            }
+          >
+            <FlipHorizontal2 size={18} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs !py-1.5"
+            onClick={() => useReviewStore.getState().reset()}
+          >
+            New game
+          </button>
+        </div>
+      </div>
+
+      {/* Main layout: board left, sidebar right */}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_min(100%,380px)] gap-4 items-start">
+        <div className="space-y-3">
+          <div className="flex gap-2 sm:gap-3">
+            <ReviewEvalBar scoreCp={scoreCp} className="self-stretch min-h-[200px]" />
+            <div className="flex-1 max-w-[min(100%,640px)]">
+              <ReviewBoard
+                fen={fen}
+                orientation={orientation}
+                lastMove={lastMove}
+                arrows={showBestArrow ? arrows : []}
+                interactive={tab === "analysis"}
+              />
+            </div>
+          </div>
+          <MoveNavigator
+            moves={result.moves}
+            cursor={cursor}
+            onCursor={setCursor}
+          />
+        </div>
+
+        <div className="rounded-xl border border-white/[0.07] bg-[#12161c] overflow-hidden flex flex-col max-h-[calc(100dvh-8rem)]">
+          {/* Tabs */}
+          <div className="flex border-b border-white/[0.06]">
+            {(
+              [
+                ["report", "Report"],
+                ["analysis", "Analysis"],
+                ["insights", "Insights"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={cn(
+                  "flex-1 py-3 text-sm font-semibold transition-colors",
+                  tab === id
+                    ? "text-white border-b-2 border-emerald-500 bg-white/[0.03]"
+                    : "text-[var(--text-dim)] hover:text-white",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="p-3 sm:p-4 overflow-y-auto flex-1">
+            {tab === "report" && (
+              <ReportTab
+                result={result}
+                onStartReview={() => {
+                  setTab("analysis");
+                  // jump to first mistake
+                  const bad = result.moves.findIndex(
+                    (m) =>
+                      m.grade === "clown" ||
+                      m.grade === "bad" ||
+                      m.grade === "mistake" ||
+                      m.grade === "miss",
+                  );
+                  setCursor(bad >= 0 ? bad + 1 : 1);
+                }}
+              />
+            )}
+            {tab === "analysis" && (
+              <AnalysisTab
+                result={result}
+                cursor={cursor}
+                onCursor={setCursor}
+                showBest={showBestArrow}
+                onShowBest={() => setShowBestArrow(!showBestArrow)}
+              />
+            )}
+            {tab === "insights" && <InsightsTab result={result} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IdleReview({
+  depth,
+  setDepth,
+  onAnalyze,
+  onDemo,
+}: {
+  depth: number;
+  setDepth: (d: number) => void;
+  onAnalyze: (pgn: string) => void;
+  onDemo: () => void;
+}) {
+  return (
+    <div className="max-w-2xl mx-auto space-y-6 page-enter">
+      <div className="text-center space-y-2">
+        <KnightMark className="w-20 h-20 mx-auto" />
+        <h1 className="text-3xl font-semibold">Game Review</h1>
+        <p className="text-[var(--text-muted)] text-sm">
+          Full report · Sigma → Clown grades · accuracy · best-move arrows
+        </p>
+      </div>
+      <div className="panel p-5 space-y-3">
+        <textarea
+          id="review-pgn"
+          className="input min-h-[160px] font-mono text-xs"
+          placeholder="Paste PGN here…"
+          defaultValue=""
+        />
+        <div className="flex flex-wrap gap-2 items-center">
+          <span className="text-xs text-[var(--text-dim)]">Depth</span>
+          {[12, 14, 16, 18].map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={cn("chip", depth === d && "chip-active")}
+              onClick={() => setDepth(d)}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              const el = document.getElementById("review-pgn") as HTMLTextAreaElement;
+              onAnalyze(el?.value || SHORT_DEMO);
+            }}
+          >
+            Analyze
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={onDemo}>
+            Demo game
+          </button>
+          <label className="btn btn-ghost cursor-pointer">
+            Upload .pgn
+            <input
+              type="file"
+              accept=".pgn,text/plain"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                onAnalyze(await f.text());
+              }}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// silence unused
+void DEMO_PGN;
