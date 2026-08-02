@@ -104,7 +104,7 @@ export default function ToolsAnalysisPage() {
           </div>
           <h1 className="text-2xl font-semibold mt-1">Free online engine board</h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Step through games, toggle lines, explore variations — Chessigma Tools → Analysis.
+            Step through games, toggle engine lines, and explore variations — free in the browser.
           </p>
         </div>
         <Link href="/analyze" className="btn btn-secondary !text-sm">

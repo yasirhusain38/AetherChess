@@ -1,15 +1,15 @@
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Scout Any Chess Opponent Before Your Match | Aether",
+  title: "Scout Any Chess Opponent Before Your Match",
   description:
     "Ultra-deep chess opponent scouting for Chess.com and Lichess usernames. Oracle scores, opening heatmaps, Twin Bot practice, psychological profile, and battle plans.",
   path: "/scout",
   keywords: [
     "chess opponent scouting",
-    "chess stalker alternative",
     "prepare for chess opponent",
     "chess.com player analysis",
+    "lichess opponent prep",
   ],
 });
 

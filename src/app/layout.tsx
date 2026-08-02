@@ -1,32 +1,38 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { SessionProvider } from "@/components/auth/SessionProvider";
+import { AppProviders } from "@/components/providers/AppProviders";
 import { Shell } from "@/components/layout/Shell";
-import { RegisterSW } from "@/components/pwa/RegisterSW";
-import { InstallBanner } from "@/components/pwa/InstallBanner";
+import { PiecePreloadLinks } from "@/components/chess/preloadPieces";
+import { organizationJsonLd, webSiteJsonLd } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
+  adjustFontFallback: true,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: false, // mono is secondary — don't block LCP
+  adjustFontFallback: true,
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://aether.chess"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Free Chess Analysis & AI Chess Coach | Aether",
     template: "%s | Aether",
   },
   description:
-    "Aether is the free-first chess platform: unlimited analysis, opponent scouting, Twin Bot practice, and an AI coach. Play free. Scout deeper.",
+    "Unlimited free chess analysis, opponent scouting, Twin Bot practice, and an AI coach. Play free. Scout deeper.",
   applicationName: "Aether",
   manifest: "/manifest.webmanifest",
-  keywords: ["chess", "free chess analysis", "AI chess coach", "opponent scouting", "chess training"],
   authors: [{ name: "Aether" }],
   openGraph: {
     type: "website",
@@ -34,25 +40,33 @@ export const metadata: Metadata = {
     title: "Free Chess Analysis & AI Chess Coach | Aether",
     description:
       "Unlimited free chess tools with pro-level opponent scouting and Twin Bot training.",
+    url: SITE_URL,
+    images: [{ url: "/og/default.svg", width: 1200, height: 630, alt: "Aether Chess" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Free Chess Analysis & AI Chess Coach | Aether",
     description:
       "Unlimited free chess tools with pro-level opponent scouting and Twin Bot training.",
+    images: ["/og/default.svg"],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "Aether",
   },
+  alternates: {
+    canonical: SITE_URL,
+  },
 };
 
+/** WCAG 1.4.4 — allow pinch-to-zoom (Lighthouse requires max scale ≥ 5). */
 export const viewport: Viewport = {
   themeColor: "#0d1117",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  maximumScale: 5,
+  userScalable: true,
 };
 
 export default function RootLayout({
@@ -60,17 +74,31 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const org = organizationJsonLd();
+  const site = webSiteJsonLd();
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <PiecePreloadLinks />
+        <link rel="dns-prefetch" href="https://api.chess.com" />
+        <link rel="dns-prefetch" href="https://lichess.org" />
+        <link rel="preconnect" href={SITE_URL} />
+      </head>
       <body className="min-h-full">
-        <SessionProvider>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(site) }}
+        />
+        <AppProviders>
           <Shell>{children}</Shell>
-          <RegisterSW />
-          <InstallBanner />
-        </SessionProvider>
+        </AppProviders>
       </body>
     </html>
   );

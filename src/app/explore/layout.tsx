@@ -1,7 +1,7 @@
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Chess Opening Explorer With Win Rates | Aether",
+  title: "Chess Opening Explorer With Win Rates",
   description:
     "Explore chess openings with masters-style win/draw/loss rates. Build repertoire knowledge free — no premium gate.",
   path: "/explore",

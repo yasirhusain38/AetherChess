@@ -32,10 +32,11 @@ export function NotificationBell() {
         });
       }
       list.push({
-        title: "Others are improving",
-        body: `${proof.improvingThisWeek.toLocaleString()} players trained this week. Don’t fall behind.`,
+        title: "Keep the streak",
+        body: "A short puzzle session or free review keeps progress compounding.",
         href: "/train",
       });
+      void proof;
       list.push({
         title: "Free edge",
         body: "Scout is free. Walk into your next game prepared.",

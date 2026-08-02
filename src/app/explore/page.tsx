@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import { Compass, RotateCcw } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { walkOpening } from "@/lib/chess/openings";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { cn } from "@/lib/utils";

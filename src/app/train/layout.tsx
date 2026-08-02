@@ -1,7 +1,7 @@
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Chess Training Platform With AI Coach | Aether",
+  title: "Chess Training Platform With AI Coach",
   description:
     "Free chess training with unlimited puzzles, Puzzle Storm, and a living AI coach that builds quests from your real weaknesses.",
   path: "/train",

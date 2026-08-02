@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Chess } from "chess.js";
+import { useQueryParams } from "@/lib/hooks/useQueryParams";
 import { Bot, Flag, History, RotateCcw, Users, User, Wifi } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { PromotionPicker } from "@/components/chess/PromotionPicker";
@@ -11,12 +11,10 @@ import {
   BOT_PRESETS,
   botDelayMs,
   createTwinBot,
-  pickBotMove,
   type BotConfig,
-} from "@/lib/chess/bot";
+} from "@/lib/chess/botPresets";
+import { lazyEngineMove, lazyPickBotMove } from "@/lib/chess/botLazy";
 import { TIME_CONTROLS } from "@/lib/chess/constants";
-import { classifyGame } from "@/lib/chess/analysis";
-import { engineMove } from "@/lib/chess/engine";
 import { buildPgn, resultFromChess } from "@/lib/chess/pgn";
 import {
   VARIANT_META,
@@ -55,18 +53,18 @@ interface PendingPromotion {
   color: "w" | "b";
 }
 
-function PlayInner() {
-  const search = useSearchParams();
-  const twinName = search.get("twin");
-  const twinRep = search.get("rep");
-  const presetBot = search.get("bot");
+export default function PlayPage() {
+  const { get } = useQueryParams();
+  const twinName = get("twin");
+  const twinRep = get("rep");
+  const presetBot = get("bot");
   const { settings } = useSettings();
 
   const [phase, setPhase] = useState<Phase>("lobby");
-  const [mode, setMode] = useState<Mode>(twinName ? "twin" : "bot");
+  const [mode, setMode] = useState<Mode>("bot");
   const [timeId, setTimeId] = useState("5+0");
   const [colorChoice, setColorChoice] = useState<"white" | "black" | "random">("white");
-  const [botKey, setBotKey] = useState(presetBot && BOT_PRESETS[presetBot] ? presetBot : "nova");
+  const [botKey, setBotKey] = useState("nova");
   const [useEngineBot, setUseEngineBot] = useState(true);
   const [variant, setVariant] = useState<GameVariant>("standard");
   const [variantState, setVariantState] = useState<VariantState>(() =>
@@ -139,6 +137,12 @@ function PlayInner() {
     phaseRef.current = phase;
   }, [phase]);
 
+  // Deep links (?twin= / ?bot=) after mount — avoids Suspense "Loading play…" forever
+  useEffect(() => {
+    if (twinName) setMode("twin");
+    if (presetBot && BOT_PRESETS[presetBot]) setBotKey(presetBot);
+  }, [twinName, presetBot]);
+
   // Prefer manual flip; otherwise follow player color (pass-and-play follows side to move)
   const orientation: "white" | "black" =
     boardOrientation ??
@@ -151,7 +155,7 @@ function PlayInner() {
         : "black");
 
   const persistGame = useCallback(
-    (result: string, reason: string, moves: string[]) => {
+    async (result: string, reason: string, moves: string[]) => {
       const blackName = mode === "pass" ? "Player 2" : bot.name;
       const white =
         mode === "pass" ? "Player 1" : playerColor === "w" ? whiteName : blackName;
@@ -170,6 +174,8 @@ function PlayInner() {
       let accuracyBlack: number | undefined;
       let reviewLine = reason;
       try {
+        // Dynamic import — analysis package not needed until game ends
+        const { classifyGame } = await import("@/lib/chess/analysis");
         const summary = classifyGame(moves);
         accuracyWhite = summary.accuracyWhite;
         accuracyBlack = summary.accuracyBlack;
@@ -290,7 +296,7 @@ function PlayInner() {
             }
           }
           const res = result ?? resultFromChess(c, resigned);
-          persistGame(res, message, historyRef.current);
+          void persistGame(res, message, historyRef.current);
         } catch (err) {
           console.error("endGame failed", err);
           setPhase("ended");
@@ -589,6 +595,7 @@ function PlayInner() {
     const delay = Math.min(900, Math.max(220, botDelayMs(bot, timeLeft)));
 
     const t = window.setTimeout(() => {
+      void (async () => {
       if (cancelled || phaseRef.current !== "playing" || endedRef.current) return;
 
       let current: Chess;
@@ -608,7 +615,7 @@ function PlayInner() {
       let move: { from: string; to: string; promotion?: string; san?: string } | null =
         null;
       try {
-        move = pickBotMove(
+        move = await lazyPickBotMove(
           currentFen,
           {
             ...bot,
@@ -623,7 +630,7 @@ function PlayInner() {
       }
       if (!move) {
         try {
-          move = engineMove(currentFen, 2);
+          move = await lazyEngineMove(currentFen, 2);
         } catch {
           move = null;
         }
@@ -699,6 +706,7 @@ function PlayInner() {
       } catch {
         setStatus(`Your move. ${variantStatusLine(played.state)}`);
       }
+      })();
     }, delay);
 
     return () => {
@@ -1289,10 +1297,4 @@ function ClockRow({
   );
 }
 
-export default function PlayPage() {
-  return (
-    <Suspense fallback={<div className="text-[var(--text-muted)]">Loading play…</div>}>
-      <PlayInner />
-    </Suspense>
-  );
-}
+

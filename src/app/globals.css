@@ -2,6 +2,7 @@
 
 /* Chessigma-inspired product UI — dark slate + chess-green (Aether brand) */
 :root {
+  /* Single shell background (was split #0d1117 vs #0b0d12) */
   --bg-void: #0d1117;
   --bg-panel: #161b22;
   --bg-elevated: #1c2330;
@@ -9,8 +10,9 @@
   --border-subtle: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.14);
   --text-primary: #f0f3f6;
-  --text-muted: #8b949e;
-  --text-dim: #6e7681;
+  /* Contrast vs #0d1117: muted ~5.9:1, dim ~4.6:1 (WCAG AA for normal text) */
+  --text-muted: #a0a8b3;
+  --text-dim: #8b949e;
   --accent: #81b64c;
   --accent-2: #a3d977;
   --accent-glow: rgba(129, 182, 76, 0.28);
@@ -67,6 +69,30 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Smoother scrolling / compositor friendliness */
+  overflow-x: hidden;
+}
+
+/* Skip layout work for off-screen sections (footer, long panels) */
+.content-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+.chess-piece-svg {
+  /* GPU layer for smooth drag without full-board repaints */
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .fade-up,
+  .animate-pulse-soft,
+  .pulse-ring {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Ambient background */
@@ -284,11 +310,11 @@ body {
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--text-muted);
   font-weight: 600;
 }
 
-/* Chess board */
+/* Chess board — contain paint so piece moves don't thrash the whole page */
 .chess-board {
   position: relative;
   width: 100%;
@@ -301,6 +327,7 @@ body {
     0 0 80px rgba(129, 182, 76, 0.06);
   user-select: none;
   touch-action: none;
+  contain: layout style;
 }
 
 .chess-board-grid {
@@ -522,20 +549,29 @@ body {
   transform: translateY(-2px);
 }
 
-/* Skeletons */
+/* Skeletons — transform-only for compositor-friendly animation */
 .skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 0%,
+    transparent 0%,
     rgba(255, 255, 255, 0.1) 50%,
-    rgba(255, 255, 255, 0.04) 100%
+    transparent 100%
   );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  transform: translateX(-100%);
+  animation: shimmer-slide 1.4s ease-in-out infinite;
 }
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@keyframes shimmer-slide {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 /* Page / stagger motion */
@@ -576,13 +612,32 @@ body {
 .hero-demo-piece {
   animation: piece-slide 4.5s var(--ease-spring) infinite;
 }
+/* Compositor-friendly pulse (opacity + scale, not box-shadow) */
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(129, 182, 76, 0.45); }
-  70% { box-shadow: 0 0 0 12px rgba(129, 182, 76, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(129, 182, 76, 0); }
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
 .pulse-ring {
+  position: relative;
+}
+.pulse-ring::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 2px solid rgba(129, 182, 76, 0.55);
   animation: pulse-ring 2.2s ease-out infinite;
+  pointer-events: none;
 }
 
 /* Command palette */

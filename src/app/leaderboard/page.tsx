@@ -30,6 +30,8 @@ export default function LeaderboardPage() {
   const [tab, setTab] = useState<"global" | "friends">("global");
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const publishMe = useCallback(async () => {
     const eng = loadEngagement();
@@ -56,9 +58,15 @@ export default function LeaderboardPage() {
   }, [settings.displayName]);
 
   const loadBoard = useCallback(async () => {
-    const r = await fetch("/api/social/profile");
-    const d = await r.json();
-    setBoard(d.leaderboard || []);
+    try {
+      const r = await fetch("/api/social/profile");
+      const d = await r.json();
+      setBoard(d.leaderboard || []);
+      setLoadError(null);
+    } catch {
+      setLoadError("Could not load public ladder.");
+      setBoard([]);
+    }
   }, []);
 
   const loadFriends = useCallback(async () => {
@@ -67,17 +75,21 @@ export default function LeaderboardPage() {
       setFriends([]);
       return;
     }
-    const r = await fetch(`/api/social/profile?codes=${codes.join(",")}`);
-    const d = await r.json();
-    setFriends(d.profiles || []);
+    try {
+      const r = await fetch(`/api/social/profile?codes=${codes.join(",")}`);
+      const d = await r.json();
+      setFriends(d.profiles || []);
+    } catch {
+      setFriends([]);
+    }
   }, []);
 
   useEffect(() => {
     setMyCode(localStorage.getItem(MY_CODE_KEY) || "");
-    void publishMe().then(() => {
-      void loadBoard();
-      void loadFriends();
-    });
+    setLoading(true);
+    void publishMe()
+      .then(() => Promise.all([loadBoard(), loadFriends()]))
+      .finally(() => setLoading(false));
   }, [publishMe, loadBoard, loadFriends]);
 
   const addFriend = async () => {
@@ -170,12 +182,32 @@ export default function LeaderboardPage() {
         <div className="px-4 py-3 border-b border-white/5 section-title">
           {tab === "global" ? "Public ladder" : "Friends ladder"}
         </div>
-        {rows.length === 0 && (
-          <p className="p-4 text-sm text-[var(--text-dim)]">
-            {tab === "friends"
-              ? "Add friend codes to see them here."
-              : "Publishing…"}
-          </p>
+        {loading && (
+          <p className="p-4 text-sm text-[var(--text-dim)]">Loading ladder…</p>
+        )}
+        {!loading && rows.length === 0 && (
+          <div className="p-4 space-y-2 text-sm text-[var(--text-dim)]">
+            <p>
+              {tab === "friends"
+                ? "Add friend codes to see them here."
+                : loadError ||
+                  "No public profiles yet — click Refresh stats to publish yours, or be the first on the board."}
+            </p>
+            {tab === "global" && (
+              <button
+                type="button"
+                className="btn btn-secondary !text-xs !py-1.5"
+                onClick={() => {
+                  setLoading(true);
+                  void publishMe()
+                    .then(loadBoard)
+                    .finally(() => setLoading(false));
+                }}
+              >
+                Publish my profile
+              </button>
+            )}
+          </div>
         )}
         <div className="divide-y divide-white/5">
           {rows.map((r, i) => (

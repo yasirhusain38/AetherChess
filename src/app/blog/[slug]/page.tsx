@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { allPosts, getPost } from "@/lib/blog/posts";
-import { pageMeta } from "@/lib/seo";
+import { articleJsonLd, pageMeta } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -70,9 +70,19 @@ export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   const post = getPost(slug);
   if (!post) notFound();
+  const ld = articleJsonLd({
+    title: post.title,
+    description: post.description,
+    path: `/blog/${post.slug}`,
+    date: post.date,
+  });
 
   return (
     <article className="max-w-2xl mx-auto page-enter space-y-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }}
+      />
       <Link href="/blog" className="text-xs text-amber-400 hover:underline">
         ← All articles
       </Link>

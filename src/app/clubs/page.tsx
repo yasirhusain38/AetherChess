@@ -15,38 +15,39 @@ interface Club {
   activity: string;
 }
 
+/** Local preview clubs only — not a live multiplayer community backend. */
 const SEED: Club[] = [
   {
     id: "aether-open",
     name: "Aether Open",
     tag: "ÆOPN",
-    members: 12840,
-    description: "Global free-for-all. Daily arenas, beginner-friendly mentorship threads.",
-    activity: "12 live now",
+    members: 3,
+    description: "Sample club for trying join/leave locally. Real multiplayer clubs are coming online.",
+    activity: "Preview · sample feed",
   },
   {
     id: "twin-hunters",
     name: "Twin Hunters",
     tag: "TWIN",
-    members: 4201,
-    description: "Scout → Twin → conquer. Prep culture for tournament grinders.",
-    activity: "Gauntlet night Fri",
+    members: 2,
+    description: "Scout → Twin → conquer. Placeholder club for prep culture.",
+    activity: "Preview",
   },
   {
     id: "endgame-lab",
     name: "Endgame Laboratory",
     tag: "ENDG",
-    members: 3102,
-    description: "Tablebase trainers, rook endings, weekly study drops.",
-    activity: "3 new studies",
+    members: 1,
+    description: "Sample endgame study group shell.",
+    activity: "Preview",
   },
   {
     id: "desi-knights",
     name: "Desi Knights",
     tag: "DESI",
-    members: 8900,
-    description: "Hindi/English community, IST events, school clubs welcome.",
-    activity: "Swiss in 2h",
+    members: 2,
+    description: "Sample regional club listing.",
+    activity: "Preview",
   },
 ];
 
@@ -100,13 +101,20 @@ export default function ClubsPage() {
             Clubs
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Local club shell — join, browse feed mock, launch team events.
+            <span className="text-amber-300/90 font-medium">Preview mode</span>
+            {" — "}
+            sample clubs stored in your browser only. Not a live community with real member counts.
           </p>
         </div>
         <button type="button" className="btn btn-secondary" disabled title="Coming soon">
           <Plus size={16} />
           Create club
         </button>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100/90">
+        Coming online: real membership, chat, and events. Until then, numbers below are demo seeds
+        (you + sample data on this device).
       </div>
 
       <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-4">
@@ -126,7 +134,7 @@ export default function ClubsPage() {
                 <span className="text-[10px] font-mono text-[var(--text-dim)]">{c.tag}</span>
               </div>
               <div className="text-[11px] text-[var(--text-dim)]">
-                {c.members.toLocaleString()} members
+                ~{c.members} local (preview)
                 {c.joined ? " · joined" : ""}
               </div>
             </button>

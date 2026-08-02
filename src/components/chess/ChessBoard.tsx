@@ -197,11 +197,21 @@ export const ChessBoard = memo(function ChessBoard({
     else clearSelection();
   };
 
+  // Keep board description short — a 32-piece dump breaks a11y trees / agent parsers
+  const positionSummary = useMemo(() => {
+    const n = pieceMap.size;
+    return `Chess board, ${n} pieces, ${turn === "w" ? "White" : "Black"} to move${
+      inCheck ? ", in check" : ""
+    }`;
+  }, [pieceMap.size, turn, inCheck]);
+
   return (
     <div
       className={cn("chess-board", className)}
       role="grid"
-      aria-label="Chess board"
+      aria-label={positionSummary}
+      aria-rowcount={8}
+      aria-colcount={8}
       style={
         {
           "--board-light": theme.light,
@@ -257,6 +267,7 @@ export const ChessBoard = memo(function ChessBoard({
                 {showRank && (
                   <span
                     className="coord coord-rank"
+                    aria-hidden
                     style={{ color: isLight ? theme.dark : theme.light }}
                   >
                     {rank}
@@ -265,17 +276,20 @@ export const ChessBoard = memo(function ChessBoard({
                 {showFile && (
                   <span
                     className="coord coord-file"
+                    aria-hidden
                     style={{ color: isLight ? theme.dark : theme.light }}
                   >
                     {file}
                   </span>
                 )}
-                {isLegal && !isCapture && <span className="legal-dot" />}
-                {isLegal && isCapture && <span className="legal-ring" />}
+                {isLegal && !isCapture && <span className="legal-dot" aria-hidden />}
+                {isLegal && isCapture && <span className="legal-ring" aria-hidden />}
                 {piece && (
                   <ChessPiece
                     type={piece.type}
                     color={piece.color}
+                    square={sq}
+                    decorative
                     className={cn(
                       "piece",
                       interactive && piece.color === turn && "piece-draggable",

@@ -127,7 +127,7 @@ async function queueEmail(
           from: process.env.RESEND_FROM,
           to: email,
           subject: content.subject,
-          html: `<p>${content.preview}</p><p>${content.body || "Open Aether and keep your streak alive."}</p><p><a href="${process.env.AUTH_URL || "https://aether.chess"}/play">Play now</a></p>`,
+          html: `<p>${content.preview}</p><p>${content.body || "Open Aether and keep your streak alive."}</p><p><a href="${process.env.NEXT_PUBLIC_SITE_URL || process.env.AUTH_URL || "https://aether-chess.vercel.app"}/play">Play now</a></p>`,
         }),
       });
     } catch {

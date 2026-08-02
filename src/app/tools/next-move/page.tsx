@@ -41,8 +41,7 @@ export default function NextMovePage() {
         </div>
         <h1 className="text-2xl font-semibold mt-1">Best move from any FEN</h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Paste a position — get Stockfish-style best move instantly. Mirrors Chessigma&apos;s free
-          next-move tool.
+          Paste a position — get a free Stockfish-style best move instantly.
         </p>
       </div>
 

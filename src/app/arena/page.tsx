@@ -135,6 +135,26 @@ export default function ArenaPage() {
 
       {msg && <p className="text-sm text-amber-300">{msg}</p>}
 
+      {arenas.length === 0 && (
+        <div className="panel p-6 space-y-3 text-center">
+          <p className="text-sm text-[var(--text-muted)]">
+            No arenas listed yet — the schedule may still be starting, or the arena service is
+            offline.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href="/play/live" className="btn btn-primary !text-sm">
+              Play live instead
+            </Link>
+            <Link href="/tournaments" className="btn btn-secondary !text-sm">
+              Bot gauntlet
+            </Link>
+            <button type="button" className="btn btn-ghost !text-sm" onClick={() => void load()}>
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         {arenas.map((a) => {
           const mine = joined[a.id];

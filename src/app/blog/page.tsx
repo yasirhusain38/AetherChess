@@ -4,7 +4,7 @@ import { allPosts } from "@/lib/blog/posts";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Chess Improvement Blog | Aether",
+  title: "Chess Improvement Blog",
   description:
     "Free chess guides: opponent scouting, streaks, Twin Bot training, platform comparisons, and game review checklists.",
   path: "/blog",

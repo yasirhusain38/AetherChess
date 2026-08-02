@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Chess } from "chess.js";
+import { useQueryParams } from "@/lib/hooks/useQueryParams";
 import {
   CheckCircle2,
   Flame,
@@ -46,13 +46,18 @@ function tabFromMode(mode: string | null): Tab {
   return "plan";
 }
 
-function TrainInner() {
-  const search = useSearchParams();
-  const mode = search.get("mode");
+export default function TrainPage() {
+  const { get } = useQueryParams();
+  const mode = get("mode");
   const { settings } = useSettings();
   const plan = useMemo(() => getCoachPlan(), []);
-  const [tab, setTab] = useState<Tab>(() => tabFromMode(mode));
+  const [tab, setTab] = useState<Tab>("plan");
   const [theme, setTheme] = useState<string>("All");
+
+  // Apply ?mode= after mount (no Suspense hang for crawlers)
+  useEffect(() => {
+    setTab(tabFromMode(mode));
+  }, [mode]);
 
   const pool = useMemo(() => {
     if (tab === "endgame") return puzzlesByFamily("endgame");
@@ -556,10 +561,4 @@ function TrainInner() {
   );
 }
 
-export default function TrainPage() {
-  return (
-    <Suspense fallback={<div className="text-sm text-[var(--text-dim)]">Loading train…</div>}>
-      <TrainInner />
-    </Suspense>
-  );
-}
+

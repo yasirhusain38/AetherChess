@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -26,21 +27,38 @@ import {
   Wifi,
 } from "lucide-react";
 import { UserMenu } from "@/components/auth/UserMenu";
-import { CommandPalette } from "@/components/layout/CommandPalette";
-import { EngagementBar } from "@/components/growth/EngagementBar";
-import { NotificationBell } from "@/components/growth/NotificationBell";
-import { OnboardingModal } from "@/components/growth/OnboardingModal";
-import { StreakWeek } from "@/components/growth/StreakWeek";
 import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
 import { unlockAudio } from "@/lib/chess/sound";
 import { cn } from "@/lib/utils";
 
+/** Deferred widgets — keep first paint to logo + nav + page content */
+const CommandPalette = dynamic(
+  () => import("@/components/layout/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false },
+);
+const EngagementBar = dynamic(
+  () => import("@/components/growth/EngagementBar").then((m) => m.EngagementBar),
+  { ssr: false },
+);
+const NotificationBell = dynamic(
+  () => import("@/components/growth/NotificationBell").then((m) => m.NotificationBell),
+  { ssr: false },
+);
+const OnboardingModal = dynamic(
+  () => import("@/components/growth/OnboardingModal").then((m) => m.OnboardingModal),
+  { ssr: false },
+);
+const StreakWeek = dynamic(
+  () => import("@/components/growth/StreakWeek").then((m) => m.StreakWeek),
+  { ssr: false },
+);
+
 const NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/review", label: "Review", icon: Sparkles },
-  { href: "/train", label: "Train", icon: GraduationCap, badge: "NEW" },
-  { href: "/supercoach", label: "Supercoach", icon: Brain },
+  { href: "/train", label: "Train", icon: GraduationCap },
+  { href: "/supercoach", label: "Coach", icon: Brain },
   { href: "/play", label: "Play", icon: Swords },
   { href: "/scout", label: "Scout", icon: Crosshair },
 ];
@@ -57,18 +75,26 @@ const TOOLS = [
 const MORE_LINKS = [
   { href: "/play/live", label: "Live play", icon: Wifi },
   { href: "/watch/live", label: "Spectate", icon: Eye },
+  { href: "/arena", label: "Arenas", icon: Trophy },
+  { href: "/tournaments", label: "Gauntlet", icon: Trophy },
+  { href: "/explore", label: "Explorer", icon: Compass },
   { href: "/profile", label: "Profile", icon: Medal },
   { href: "/games", label: "Games", icon: BookOpen },
   { href: "/leaderboard", label: "Ladder", icon: Medal },
-  { href: "/arena", label: "Arenas", icon: Trophy },
   { href: "/intelligence", label: "AI / ML", icon: Sparkles },
   { href: "/blog", label: "Blog", icon: Newspaper },
-  { href: "/tournaments", label: "Gauntlet", icon: Trophy },
-  { href: "/explore", label: "Explorer", icon: Compass },
   { href: "/studies", label: "Studies", icon: BookOpen },
   { href: "/clubs", label: "Clubs", icon: Users },
   { href: "/watch", label: "Featured", icon: Eye },
   { href: "/settings", label: "Settings", icon: Settings },
+];
+
+const MOBILE_NAV = [
+  { href: "/review", label: "Review", icon: Sparkles },
+  { href: "/train", label: "Train", icon: GraduationCap },
+  { href: "/play", label: "Play", icon: Swords },
+  { href: "/scout", label: "Scout", icon: Crosshair },
+  { href: "/tools", label: "Tools", icon: Wrench },
 ];
 
 const HIDE_CHROME = ["/login", "/signup"];
@@ -80,7 +106,8 @@ function navActive(pathname: string, href: string) {
       pathname === "/play" ||
       (pathname.startsWith("/play/") && !pathname.startsWith("/play/live"))
     );
-  if (href === "/review") return pathname.startsWith("/review") || pathname.startsWith("/analyze");
+  if (href === "/review")
+    return pathname.startsWith("/review") || pathname.startsWith("/analyze");
   return pathname.startsWith(href);
 }
 
@@ -88,13 +115,41 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const minimal = HIDE_CHROME.some((p) => pathname.startsWith(p));
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [chromeReady, setChromeReady] = useState(false);
 
   useEffect(() => {
-    touchSession();
+    let cancelled = false;
+    const ready = () => {
+      if (!cancelled) setChromeReady(true);
+    };
+    // Prefer idle, fall back to short timeout (typed without narrowing issues)
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let readyTimeout: ReturnType<typeof setTimeout> | undefined;
+    let touchTimeout: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") {
+      idleId = w.requestIdleCallback(ready, { timeout: 1200 });
+    } else {
+      readyTimeout = setTimeout(ready, 200);
+    }
+    // engagement can wait a tick so route JS paints first
+    touchTimeout = setTimeout(() => {
+      if (!cancelled) touchSession();
+    }, 0);
     const unlock = () => unlockAudio();
-    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("pointerdown", unlock, { once: true, passive: true });
     window.addEventListener("keydown", unlock, { once: true });
     return () => {
+      cancelled = true;
+      if (idleId != null && typeof w.cancelIdleCallback === "function") {
+        w.cancelIdleCallback(idleId);
+      }
+      if (readyTimeout != null) clearTimeout(readyTimeout);
+      if (touchTimeout != null) clearTimeout(touchTimeout);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
@@ -102,6 +157,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setToolsOpen(false);
+    setMoreOpen(false);
   }, [pathname]);
 
   if (minimal) {
@@ -117,16 +173,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="aether-bg min-h-dvh flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-white/5 bg-[#0d1117]/94 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-white/5 bg-[var(--bg-void)]/94 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-xl text-sm group-hover:scale-105 transition-transform">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 group" prefetch>
+            <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-xl text-sm group-hover:scale-105 transition-transform will-change-transform">
               Æ
             </span>
             <div className="leading-tight hidden sm:block">
               <div className="text-sm font-semibold tracking-wide">AETHER</div>
               <div className="text-[10px] text-[var(--text-dim)]">
-                Free analysis · like Chessigma, deeper prep
+                Free analysis · scout deeper
               </div>
             </div>
           </Link>
@@ -139,8 +195,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch
                   className={cn(
-                    "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-all duration-200",
+                    "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150",
                     active
                       ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(129,182,76,0.25)]"
                       : "text-[var(--text-muted)] hover:text-white hover:bg-white/5",
@@ -148,11 +205,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon size={15} />
                   {item.label}
-                  {"badge" in item && item.badge && (
-                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
-                      {item.badge}
-                    </span>
-                  )}
                 </Link>
               );
             })}
@@ -161,17 +213,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className={cn(
-                  "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-all",
+                  "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
                   toolsActive
                     ? "bg-white/10 text-white"
                     : "text-[var(--text-muted)] hover:text-white hover:bg-white/5",
                 )}
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-expanded={toolsOpen}
+                aria-haspopup="menu"
+                aria-label="Tools menu"
               >
-                <Wrench size={15} />
+                <Wrench size={15} aria-hidden />
                 Tools
-                <ChevronDown size={14} className={cn("transition-transform", toolsOpen && "rotate-180")} />
+                <ChevronDown size={14} className={cn("transition-transform", toolsOpen && "rotate-180")} aria-hidden />
               </button>
               {toolsOpen && (
                 <div className="absolute top-full left-0 mt-1 w-56 panel p-1.5 shadow-2xl z-50">
@@ -181,6 +235,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={t.href}
                         href={t.href}
+                        prefetch
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-muted)] hover:bg-white/5 hover:text-white"
                       >
                         <Icon size={15} className="text-amber-400/90" />
@@ -191,16 +246,53 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                className={cn(
+                  "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                  moreOpen
+                    ? "bg-white/10 text-white"
+                    : "text-[var(--text-muted)] hover:text-white hover:bg-white/5",
+                )}
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                aria-label="More pages"
+              >
+                More
+                <ChevronDown size={14} className={cn("transition-transform", moreOpen && "rotate-180")} aria-hidden />
+              </button>
+              {moreOpen && (
+                <div className="absolute top-full right-0 mt-1 w-52 panel p-1.5 shadow-2xl z-50 max-h-[70vh] overflow-y-auto">
+                  {MORE_LINKS.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      prefetch={false}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-muted)] hover:bg-white/5 hover:text-white"
+                    >
+                      <l.icon size={14} className="text-amber-400/90" />
+                      {l.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="hidden md:block">
-              <StreakWeek compact />
-            </div>
-            <CommandPalette />
-            <NotificationBell />
+            {chromeReady && (
+              <div className="hidden md:block">
+                <StreakWeek compact />
+              </div>
+            )}
+            {chromeReady && <CommandPalette />}
+            {chromeReady && <NotificationBell />}
             <Link
               href="/settings"
+              prefetch={false}
               className={cn(
                 "btn btn-ghost !p-2",
                 pathname.startsWith("/settings") && "bg-white/10 text-white",
@@ -210,38 +302,118 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Settings size={18} />
             </Link>
             <UserMenu />
-            <Link href="/play" className="btn btn-primary !py-2 !px-3 !text-xs sm:!text-sm">
+            <Link href="/play" prefetch className="btn btn-primary !py-2 !px-3 !text-xs sm:!text-sm">
               <Gamepad2 size={16} />
               <span className="hidden sm:inline">Play</span>
             </Link>
           </div>
         </div>
-        <EngagementBar />
+        {/* Fixed slot prevents CLS when engagement chrome hydrates */}
+        <div className="min-h-[36px] border-b border-white/5 bg-[#0f160f]/95">
+          {chromeReady ? <EngagementBar /> : (
+            <div className="mx-auto max-w-7xl px-4 h-[36px]" aria-hidden />
+          )}
+        </div>
       </header>
 
       <main
         key={pathname}
-        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter"
+        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter content-auto"
       >
         {children}
       </main>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/5 bg-[#0d1117]/94 backdrop-blur-xl">
+      <footer className="hidden lg:block border-t border-white/5 bg-[var(--bg-void)] content-auto">
+        <div className="mx-auto max-w-7xl px-4 py-8 grid sm:grid-cols-4 gap-6 text-sm">
+          <div>
+            <div className="font-semibold mb-2">Aether</div>
+            <p className="text-xs text-[var(--text-dim)] leading-relaxed">
+              Free chess analysis, scouting, training, and live play. No daily review cap.
+            </p>
+          </div>
+          <div>
+            <div className="section-title mb-2">Play</div>
+            <ul className="space-y-1.5 text-[var(--text-muted)]">
+              <li>
+                <Link href="/play" prefetch className="hover:text-white">
+                  vs Bots
+                </Link>
+              </li>
+              <li>
+                <Link href="/play/live" prefetch className="hover:text-white">
+                  Live multiplayer
+                </Link>
+              </li>
+              <li>
+                <Link href="/arena" prefetch={false} className="hover:text-white">
+                  Arenas
+                </Link>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <div className="section-title mb-2">Learn</div>
+            <ul className="space-y-1.5 text-[var(--text-muted)]">
+              <li>
+                <Link href="/review" prefetch className="hover:text-white">
+                  Game review
+                </Link>
+              </li>
+              <li>
+                <Link href="/train" prefetch className="hover:text-white">
+                  Train
+                </Link>
+              </li>
+              <li>
+                <Link href="/supercoach" prefetch={false} className="hover:text-white">
+                  Supercoach
+                </Link>
+              </li>
+              <li>
+                <Link href="/scout" prefetch className="hover:text-white">
+                  Scout
+                </Link>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <div className="section-title mb-2">More</div>
+            <ul className="space-y-1.5 text-[var(--text-muted)]">
+              <li>
+                <Link href="/blog" prefetch={false} className="hover:text-white">
+                  Blog
+                </Link>
+              </li>
+              <li>
+                <Link href="/tools" prefetch={false} className="hover:text-white">
+                  Tools
+                </Link>
+              </li>
+              <li>
+                <Link href="/leaderboard" prefetch={false} className="hover:text-white">
+                  Leaderboard
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </footer>
+
+      <nav
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/5 bg-[var(--bg-void)]/94 backdrop-blur-md"
+        aria-label="Mobile"
+      >
         <div className="mx-auto flex max-w-lg items-stretch justify-between px-1 py-1.5">
-          {[
-            { href: "/review", label: "Review", icon: Sparkles },
-            { href: "/train", label: "Train", icon: GraduationCap },
-            { href: "/supercoach", label: "Coach", icon: Brain },
-            { href: "/play", label: "Play", icon: Swords },
-            { href: "/scout", label: "Scout", icon: Crosshair },
-            { href: "/tools", label: "Tools", icon: Wrench },
-          ].map((item) => {
-            const active = navActive(pathname, item.href) || (item.href === "/tools" && toolsActive);
+          {MOBILE_NAV.map((item) => {
+            const active =
+              navActive(pathname, item.href) ||
+              (item.href === "/tools" && toolsActive);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 className={cn(
                   "flex flex-1 flex-col items-center gap-0.5 rounded-xl px-0.5 py-2 text-[10px] font-medium min-w-[3rem] transition-colors",
                   active ? "text-emerald-400" : "text-[var(--text-dim)]",
@@ -255,28 +427,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* More links strip for desktop overflow */}
-      <div className="hidden xl:block fixed bottom-4 right-4 z-30">
-        <details className="panel p-0 overflow-hidden">
-          <summary className="px-3 py-2 text-xs cursor-pointer text-[var(--text-muted)] list-none flex items-center gap-1">
-            More <ChevronDown size={12} />
-          </summary>
-          <div className="border-t border-white/5 p-1.5 min-w-[160px]">
-            {MORE_LINKS.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-muted)] hover:bg-white/5 hover:text-white"
-              >
-                <l.icon size={13} />
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </details>
-      </div>
-
-      <OnboardingModal />
+      {chromeReady && <OnboardingModal />}
       <ToastRewardHost />
     </div>
   );

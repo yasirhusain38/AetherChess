@@ -39,6 +39,9 @@ export function UserMenu() {
         type="button"
         className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 hover:bg-white/10 transition-colors"
         onClick={() => setOpen((v) => !v)}
+        aria-label={`Account menu for ${name}`}
+        aria-expanded={open}
+        aria-haspopup="menu"
       >
         {session.user.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -48,14 +51,14 @@ export function UserMenu() {
             className="h-7 w-7 rounded-lg object-cover"
           />
         ) : (
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400/80 to-amber-500/80 text-[#061018] text-xs font-bold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400/80 to-amber-500/80 text-[#061018] text-xs font-bold" aria-hidden>
             {initial}
           </span>
         )}
         <span className="text-xs font-medium max-w-[7rem] truncate hidden md:block">
           {name}
         </span>
-        <ChevronDown size={14} className="text-[var(--text-dim)] hidden sm:block" />
+        <ChevronDown size={14} className="text-[var(--text-dim)] hidden sm:block" aria-hidden />
       </button>
 
       {open && (

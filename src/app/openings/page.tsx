@@ -122,7 +122,7 @@ export default function OpeningTrainerPage() {
             Learn openings line by line
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1 max-w-xl">
-            Chessigma-style opening drills — play the repertoire move, get instant feedback, then
+            Opening drills — play the repertoire move, get instant feedback, then
             explore full trees in Explorer.
           </p>
         </div>

@@ -10,9 +10,9 @@ import {
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Free Chess Tools | Aether",
+  title: "Free Chess Tools",
   description:
-    "Analysis board, board editor, next-move calculator, Elo calculator, and opening trainer — free Chessigma-style tools.",
+    "Analysis board, board editor, next-move calculator, Elo calculator, and opening trainer — free browser chess utilities.",
   path: "/tools",
   keywords: ["chess analysis board", "chess board editor", "elo calculator", "next move chess"],
 });
@@ -63,7 +63,7 @@ export default function ToolsPage() {
         <div className="section-title">Tools</div>
         <h1 className="text-3xl font-semibold mt-1">Free chess utilities</h1>
         <p className="text-sm text-[var(--text-muted)] mt-2 max-w-xl">
-          The same tool belt Chessigma surfaces under Tools — analysis, editor, calculators — free
+          Analysis board, editor, calculators, and more — free
           forever on Aether.
         </p>
       </div>

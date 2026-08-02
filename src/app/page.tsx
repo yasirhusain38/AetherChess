@@ -10,14 +10,16 @@ import {
   Swords,
   Wrench,
 } from "lucide-react";
-import { GameImportHub } from "@/components/analyze/GameImportHub";
-import { EmailCapture } from "@/components/growth/EmailCapture";
-import { pageMeta } from "@/lib/seo";
+import {
+  HomeEmailCapture,
+  HomeImportHub,
+} from "@/components/home/HomeClientWidgets";
+import { faqJsonLd, pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Free Chess Game Analysis & Review | Aether",
+  title: "Free Chess Game Analysis & Review",
   description:
-    "Unlimited free chess game review for Chess.com, Lichess, and PGN — accuracy, Sigma→Clown move grades, Supercoach, puzzles, opening trainer. No daily limit.",
+    "Unlimited free chess game review for Chess.com, Lichess, and PGN — accuracy, move grades, Supercoach, puzzles, and opening trainer. No daily limit.",
   path: "/",
   keywords: [
     "free chess analysis",
@@ -73,12 +75,12 @@ const FAQS = [
     a: "Yes. No daily game cap and no premium wall on move grades, accuracy, or eval graphs. Sign-up is optional for streaks and saved usernames.",
   },
   {
-    q: "How is this like Chessigma?",
-    a: "Same product spine: import Chess.com/Lichess/PGN → full report → train. Plus Aether extras: Scout, Twin Bot, live multiplayer, friends ladder.",
+    q: "What makes Aether different from other free tools?",
+    a: "Import Chess.com, Lichess, or PGN for a full report, then go deeper with Scout, Twin Bot practice, live multiplayer, and a friends ladder — all free.",
   },
   {
     q: "What are Sigma / Clown grades?",
-    a: "Report labels from best finds (Sigma) down to blunders (Clown), based on centipawn loss — familiar Chessigma-style grading.",
+    a: "Report labels from best finds (Sigma) down to blunders (Clown), based on centipawn loss so you can scan quality at a glance.",
   },
   {
     q: "Do I need an account?",
@@ -87,9 +89,14 @@ const FAQS = [
 ];
 
 export default function HomePage() {
+  const faqLd = faqJsonLd(FAQS);
   return (
     <div className="space-y-14 sm:space-y-16 page-enter">
-      {/* Chessigma-style hero: import first */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+      />
+      {/* Import-first hero */}
       <section className="max-w-3xl mx-auto space-y-6">
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
@@ -100,19 +107,19 @@ export default function HomePage() {
           </h1>
           <p className="text-[var(--text-muted)] text-base sm:text-lg max-w-xl mx-auto leading-relaxed">
             Instantly generate detailed reports from Chess.com, Lichess, or PGN — accuracy,
-            opening ID, best & worst moves, eval graph. The free unlimited review stack players
-            love on Chessigma, with Aether Scout & Twin on top.
+            opening ID, best & worst moves, and eval graph. Free unlimited review, plus Scout
+            and Twin Bot on top.
           </p>
         </div>
 
-        <GameImportHub />
+        <HomeImportHub />
 
         <div className="flex flex-wrap justify-center gap-2">
-          <Link href="/review" className="btn btn-secondary !text-sm">
+          <Link href="/review" prefetch className="btn btn-secondary !text-sm">
             <Sparkles size={16} />
             Open Game Review
           </Link>
-          <Link href="/supercoach" className="btn btn-ghost !text-sm">
+          <Link href="/supercoach" prefetch={false} className="btn btn-ghost !text-sm">
             <Brain size={16} />
             Supercoach
           </Link>
@@ -157,7 +164,7 @@ export default function HomePage() {
       <section className="space-y-4">
         <div className="section-title text-center">Products</div>
         <h2 className="text-2xl sm:text-3xl font-semibold text-center max-w-2xl mx-auto">
-          Everything Chessigma-style — plus prep that wins rated games
+          Review, train, scout, and play — without a paywall
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {PRODUCTS.map((p) => (
@@ -192,7 +199,7 @@ export default function HomePage() {
       </section>
 
       <section className="max-w-xl mx-auto">
-        <EmailCapture />
+        <HomeEmailCapture />
       </section>
 
       <section className="max-w-2xl mx-auto space-y-4">

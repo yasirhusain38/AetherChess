@@ -28,6 +28,21 @@ export function pieceSrc(color: string, type: string): string {
 /**
  * Lichess-style pieces (cburnett SVG set from lichess-org/lila).
  */
+const TYPE_NAME: Record<string, string> = {
+  k: "king",
+  q: "queen",
+  r: "rook",
+  b: "bishop",
+  n: "knight",
+  p: "pawn",
+};
+
+export function pieceLabel(color: string, type: string, square?: string) {
+  const c = color === "b" ? "black" : "white";
+  const t = TYPE_NAME[type] || type;
+  return square ? `${c} ${t} on ${square}` : `${c} ${t}`;
+}
+
 export function ChessPiece({
   type,
   color,
@@ -36,6 +51,8 @@ export function ChessPiece({
   onDragStart,
   onDragEnd,
   style,
+  square,
+  decorative,
 }: {
   type: PieceType | string;
   color: PieceColor | string;
@@ -44,18 +61,29 @@ export function ChessPiece({
   onDragStart?: (e: React.DragEvent) => void;
   onDragEnd?: (e: React.DragEvent) => void;
   style?: React.CSSProperties;
+  /** Square id for accessible name, e.g. "e2" */
+  square?: string;
+  /** Hide from AT if parent board already has a summary */
+  decorative?: boolean;
 }) {
   const src = pieceSrc(color, type);
+  const alt = decorative ? "" : pieceLabel(color, type, square);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
-      alt=""
+      alt={alt}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       className={cn("chess-piece-svg piece", className)}
+      // Preloaded in root layout — async decode avoids main-thread jank on board paint
+      decoding="async"
+      loading="eager"
+      fetchPriority="low"
+      width={80}
+      height={80}
       style={{
         ...style,
         objectFit: "contain",

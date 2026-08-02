@@ -1,7 +1,7 @@
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Watch Live Chess Games | Aether",
+  title: "Watch Live Chess Games",
   description:
     "Spectate public multiplayer games in real time — live boards, clocks, and viewer counts.",
   path: "/watch/live",

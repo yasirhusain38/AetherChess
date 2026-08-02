@@ -1,15 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { GameReview } from "@/components/review/GameReview";
+import { useQueryParams } from "@/lib/hooks/useQueryParams";
 import { getGame } from "@/lib/storage";
-import { PageLoading } from "@/components/ui/Skeleton";
 
-function ReviewInner() {
-  const search = useSearchParams();
-  const gameId = search.get("game");
-  const pgnParam = search.get("pgn");
+export default function ReviewPage() {
+  const { get } = useQueryParams();
+  const gameId = get("game");
+  const pgnParam = get("pgn");
   const [pgn, setPgn] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -28,12 +27,4 @@ function ReviewInner() {
   }, [gameId, pgnParam]);
 
   return <GameReview initialPgn={pgn} />;
-}
-
-export default function ReviewPage() {
-  return (
-    <Suspense fallback={<PageLoading />}>
-      <ReviewInner />
-    </Suspense>
-  );
 }

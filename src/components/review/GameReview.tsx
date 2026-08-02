@@ -188,11 +188,12 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
             type="button"
             className="btn btn-ghost !p-2"
             title="Flip board"
+            aria-label="Flip board"
             onClick={() =>
               setOrientation(orientation === "white" ? "black" : "white")
             }
           >
-            <FlipHorizontal2 size={18} />
+            <FlipHorizontal2 size={18} aria-hidden />
           </button>
           <button
             type="button"

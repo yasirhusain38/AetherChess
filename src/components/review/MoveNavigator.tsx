@@ -131,6 +131,7 @@ function NavBtn({
     <button
       type="button"
       title={title}
+      aria-label={title}
       onClick={onClick}
       className={cn(
         "rounded-xl flex items-center justify-center transition-colors touch-manipulation",

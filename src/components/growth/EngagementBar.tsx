@@ -25,7 +25,11 @@ export function EngagementBar() {
     };
   }, []);
 
-  if (!e) return null;
+  if (!e) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 h-[36px]" aria-hidden />
+    );
+  }
 
   const quests = getDailyQuests(e);
   const open = quests.filter((q) => !q.done).length;
@@ -33,8 +37,8 @@ export function EngagementBar() {
   const streakAtRisk = e.gamesToday === 0 && e.streak >= 2;
 
   return (
-    <div className="border-b border-white/5 bg-[#0f160f]/95 backdrop-blur-md">
-      <div className="mx-auto max-w-7xl px-4 py-1.5 flex flex-wrap items-center gap-3 text-xs">
+    <div className="bg-transparent">
+      <div className="mx-auto max-w-7xl px-4 py-1.5 flex flex-wrap items-center gap-3 text-xs min-h-[36px]">
         <div
           className={cn(
             "inline-flex items-center gap-1.5 font-semibold",

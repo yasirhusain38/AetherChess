@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { Eye, MessageCircle, Radio } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
-import { BOT_PRESETS, pickBotMove } from "@/lib/chess/bot";
-import { engineMove } from "@/lib/chess/engine";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
+import { BOT_PRESETS } from "@/lib/chess/botPresets";
+import { lazyEngineMove, lazyPickBotMove } from "@/lib/chess/botLazy";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { cn } from "@/lib/utils";
 
@@ -49,24 +49,29 @@ export default function WatchPage() {
     if (paused) return;
     const id = window.setInterval(() => {
       if (busy.current) return;
-      const c = new Chess(fen);
-      if (c.isGameOver()) {
-        const n = new Chess();
-        setFen(n.fen());
-        setLastMove(null);
-        setStatus("Featured: rematch · Aurora vs Quasar");
-        return;
-      }
-      busy.current = true;
-      const bot = c.turn() === "w" ? white : black;
-      const move = engineMove(fen, 2) ?? pickBotMove(fen, bot);
-      if (move) {
-        c.move(move);
-        setFen(c.fen());
-        setLastMove({ from: move.from, to: move.to });
-        setStatus(`${c.turn() === "b" ? white.name : black.name} played ${move.san}`);
-      }
-      busy.current = false;
+      void (async () => {
+        const c = new Chess(fen);
+        if (c.isGameOver()) {
+          const n = new Chess();
+          setFen(n.fen());
+          setLastMove(null);
+          setStatus("Featured: rematch · Aurora vs Quasar");
+          return;
+        }
+        busy.current = true;
+        const bot = c.turn() === "w" ? white : black;
+        const move =
+          (await lazyEngineMove(fen, 2)) ?? (await lazyPickBotMove(fen, bot));
+        if (move) {
+          c.move(move);
+          setFen(c.fen());
+          setLastMove({ from: move.from, to: move.to });
+          setStatus(
+            `${c.turn() === "b" ? white.name : black.name} played ${move.san ?? ""}`,
+          );
+        }
+        busy.current = false;
+      })();
     }, 1400);
     return () => window.clearInterval(id);
   }, [fen, paused, white, black]);
@@ -103,8 +108,15 @@ export default function WatchPage() {
           Watch
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Featured board + chat. For real multiplayer games, open the spectator lounge.
+          <span className="text-amber-300/90 font-medium">Demo board</span>
+          {" — "}
+          Aurora vs Quasar is bot-vs-bot for UI preview. Chat messages are simulated unless you type.
+          Real games: open the spectator lounge.
         </p>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100/90">
+        Not a live broadcast. Featured game is local bots; party chat is a mock feed plus your messages.
       </div>
 
       <Link
@@ -175,7 +187,7 @@ export default function WatchPage() {
 
         <div className="panel flex flex-col h-[480px]">
           <div className="px-4 py-3 border-b border-white/5 section-title flex items-center gap-2">
-            <MessageCircle size={12} /> Watch party chat
+            <MessageCircle size={12} /> Demo chat (mock + you)
           </div>
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
             {chat.map((m) => (

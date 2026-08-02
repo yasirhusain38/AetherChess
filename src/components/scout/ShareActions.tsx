@@ -34,12 +34,12 @@ export function ShareActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="btn btn-primary flex-1" onClick={copy}>
-        {copied ? <Check size={16} /> : <Copy size={16} />}
+      <button type="button" className="btn btn-primary flex-1" onClick={copy} aria-label={copied ? "Link copied" : "Copy card link"}>
+        {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
         {copied ? "Copied" : "Copy card link"}
       </button>
-      <button type="button" className="btn btn-secondary" onClick={tweet}>
-        <Share2 size={16} />
+      <button type="button" className="btn btn-secondary" onClick={tweet} aria-label="Post to X">
+        <Share2 size={16} aria-hidden />
         Post
       </button>
       <p className="w-full text-[10px] text-[var(--text-dim)] break-all">{absolute}</p>

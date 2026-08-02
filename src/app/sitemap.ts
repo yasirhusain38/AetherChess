@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allPosts } from "@/lib/blog/posts";
-
-const SITE = "https://aether.chess";
+import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticPaths = [
@@ -38,14 +37,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const now = new Date();
   const staticEntries: MetadataRoute.Sitemap = staticPaths.map((path) => ({
-    url: `${SITE}${path}`,
+    url: `${SITE_URL}${path}`,
     lastModified: now,
     changeFrequency: path === "" || path === "/blog" ? "weekly" : "monthly",
     priority: path === "" ? 1 : path === "/scout" || path === "/play" ? 0.9 : 0.7,
   }));
 
   const blogEntries: MetadataRoute.Sitemap = allPosts().map((p) => ({
-    url: `${SITE}/blog/${p.slug}`,
+    url: `${SITE_URL}/blog/${p.slug}`,
     lastModified: new Date(p.date),
     changeFrequency: "monthly" as const,
     priority: 0.75,

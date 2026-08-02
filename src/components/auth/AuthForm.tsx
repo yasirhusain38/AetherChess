@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Loader2, Mail, Lock, User } from "lucide-react";
 import type { SocialProviderMeta } from "@/lib/auth/providers";
+import { useQueryParams } from "@/lib/hooks/useQueryParams";
 import { cn } from "@/lib/utils";
 
 type Mode = "login" | "signup";
@@ -63,9 +64,9 @@ const FALLBACK_PROVIDERS: SocialProviderMeta[] = [
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
-  const search = useSearchParams();
-  const callbackUrl = search.get("callbackUrl") || "/play";
-  const errorParam = search.get("error");
+  const { get } = useQueryParams();
+  const callbackUrl = get("callbackUrl") || "/play";
+  const errorParam = get("error");
 
   const [providers, setProviders] = useState<SocialProviderMeta[]>(FALLBACK_PROVIDERS);
   const [name, setName] = useState("");
@@ -73,10 +74,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(
-    errorParam ? mapAuthError(errorParam) : null,
-  );
+  const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorParam) setError(mapAuthError(errorParam));
+  }, [errorParam]);
 
   useEffect(() => {
     let cancelled = false;

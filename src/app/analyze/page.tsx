@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
+import { useQueryParams } from "@/lib/hooks/useQueryParams";
 import { Cpu, Sparkles, Upload } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { EvalBar } from "@/components/chess/EvalBar";
@@ -427,23 +427,26 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
   );
 }
 
-function AnalyzeLoader() {
-  const search = useSearchParams();
-  const gameId = search.get("game") ?? "";
-  let initialPgn = SAMPLE_PGN;
-  if (typeof window !== "undefined" && gameId) {
-    const g = getGame(gameId);
-    if (g?.pgn) initialPgn = g.pgn;
-  }
-  return (
-    <AnalyzeInner key={gameId || "default"} initialPgn={initialPgn} initialGameId={gameId} />
-  );
-}
-
 export default function AnalyzePage() {
+  const { get } = useQueryParams();
+  const gameId = get("game") ?? "";
+  const [initialPgn, setInitialPgn] = useState(SAMPLE_PGN);
+  const [readyKey, setReadyKey] = useState("default");
+
+  useEffect(() => {
+    if (gameId) {
+      const g = getGame(gameId);
+      if (g?.pgn) {
+        setInitialPgn(g.pgn);
+        setReadyKey(gameId);
+        return;
+      }
+    }
+    setInitialPgn(SAMPLE_PGN);
+    setReadyKey(gameId || "default");
+  }, [gameId]);
+
   return (
-    <Suspense fallback={<div className="text-[var(--text-muted)]">Loading analysis…</div>}>
-      <AnalyzeLoader />
-    </Suspense>
+    <AnalyzeInner key={readyKey} initialPgn={initialPgn} initialGameId={gameId} />
   );
 }

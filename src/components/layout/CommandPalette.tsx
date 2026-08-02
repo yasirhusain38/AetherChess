@@ -148,8 +148,9 @@ export function CommandPalette() {
         type="button"
         className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-[var(--text-muted)] hover:bg-white/10 hover:text-white transition-colors min-w-[10rem]"
         onClick={() => setOpen(true)}
+        aria-label="Search tools and pages"
       >
-        <Search size={14} />
+        <Search size={14} aria-hidden />
         <span className="flex-1 text-left">Search tools…</span>
         <kbd className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-[var(--text-dim)]">
           ⌘K

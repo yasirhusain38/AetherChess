@@ -111,6 +111,11 @@ export function ReviewBoard({
                 type="button"
                 onClick={() => onSquare(sq)}
                 className="relative flex items-center justify-center"
+                aria-label={
+                  piece
+                    ? `${sq}, ${piece.color === "w" ? "white" : "black"} ${piece.type}`
+                    : sq
+                }
                 style={{
                   background: isLast ? HL_FROM : light ? LIGHT : DARK,
                   boxShadow: isSel ? "inset 0 0 0 3px #81b64c" : undefined,
