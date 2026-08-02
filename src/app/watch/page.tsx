@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Chess } from "chess.js";
-import { Eye, MessageCircle } from "lucide-react";
+import { Eye, MessageCircle, Radio } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { BOT_PRESETS, pickBotMove } from "@/lib/chess/bot";
 import { engineMove } from "@/lib/chess/engine";
@@ -102,9 +103,25 @@ export default function WatchPage() {
           Watch
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Featured bot board + chat party. Streamer RTMP & multi-board lobby next.
+          Featured board + chat. For real multiplayer games, open the spectator lounge.
         </p>
       </div>
+
+      <Link
+        href="/watch/live"
+        className="panel panel-hover p-4 flex items-center justify-between gap-3 border-rose-500/20"
+      >
+        <div className="flex items-center gap-3">
+          <Radio className="text-rose-400" size={22} />
+          <div>
+            <div className="font-semibold text-sm">Live multiplayer games</div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Spectate public rooms in real time with clocks & viewer counts
+            </p>
+          </div>
+        </div>
+        <span className="btn btn-primary !py-1.5 !text-xs">Open lounge</span>
+      </Link>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-3 max-w-[min(100%,560px)]">

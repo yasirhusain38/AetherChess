@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { Loader2, FlipHorizontal2 } from "lucide-react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { Loader2, FlipHorizontal2, Share2 } from "lucide-react";
 import { useReviewStore } from "@/store/reviewStore";
 import { ReviewBoard, ReviewEvalBar } from "./ReviewBoard";
 import { MoveNavigator } from "./MoveNavigator";
 import { ReportTab } from "./ReportTab";
 import { AnalysisTab } from "./AnalysisTab";
-import { InsightsTab } from "./InsightsTab";
 import { KnightMark } from "@/components/chess/ChessPiece";
+import { useChessHotkeys } from "@/lib/hooks/useChessHotkeys";
 import { cn } from "@/lib/utils";
+
+const InsightsTab = lazy(() =>
+  import("./InsightsTab").then((m) => ({ default: m.InsightsTab })),
+);
 
 const DEMO_PGN = `[Event "Aether Demo"]
 [Site "Aether"]
@@ -63,24 +67,53 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
     }
   }, [initialPgn, loadPgnAndAnalyze]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        useReviewStore.getState().step(-1);
-      }
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        useReviewStore.getState().step(1);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useChessHotkeys({
+    enabled: status === "ready",
+    onLeft: () => useReviewStore.getState().step(-1),
+    onRight: () => useReviewStore.getState().step(1),
+    onHome: () => useReviewStore.getState().setCursor(0),
+    onEnd: () => {
+      const r = useReviewStore.getState().result;
+      if (r) useReviewStore.getState().setCursor(r.moves.length);
+    },
+    onFlip: () =>
+      setOrientation(orientation === "white" ? "black" : "white"),
+  });
 
   const fen = fenAtCursor();
   const lastMove = lastMoveAtCursor();
   const arrows = arrowsAtCursor();
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const shareAnalysis = async () => {
+    if (!result) return;
+    setSharing(true);
+    setShareMsg(null);
+    try {
+      const r = await fetch("/api/share/analysis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pgn: result.pgn,
+          white: result.white.name,
+          black: result.black.name,
+          result: result.result,
+          author: "Aether",
+          title: `${result.white.name} vs ${result.black.name}`,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Share failed");
+      const url = `${window.location.origin}${d.url}`;
+      await navigator.clipboard.writeText(url);
+      setShareMsg("Link copied!");
+    } catch (e) {
+      setShareMsg(e instanceof Error ? e.message : "Share failed");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const scoreCp = useMemo(() => {
     if (!result) return 0;
@@ -164,36 +197,56 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
           <button
             type="button"
             className="btn btn-secondary !text-xs !py-1.5"
+            disabled={sharing}
+            onClick={() => void shareAnalysis()}
+          >
+            <Share2 size={14} />
+            {sharing ? "…" : "Share"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost !text-xs !py-1.5"
             onClick={() => useReviewStore.getState().reset()}
           >
             New game
           </button>
         </div>
       </div>
+      {shareMsg && (
+        <p className="text-xs text-amber-300">{shareMsg}</p>
+      )}
 
-      {/* Main layout: board left, sidebar right */}
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_min(100%,380px)] gap-4 items-start">
-        <div className="space-y-3">
-          <div className="flex gap-2 sm:gap-3">
-            <ReviewEvalBar scoreCp={scoreCp} className="self-stretch min-h-[200px]" />
-            <div className="flex-1 max-w-[min(100%,640px)]">
+      {/* Board + nav stay compact so Next controls are always on-screen (no scroll for arrows) */}
+      <div className="grid lg:grid-cols-[minmax(0,min(100%,440px))_minmax(0,1fr)] gap-3 lg:gap-4 items-start">
+        <div className="space-y-2 w-full max-w-[min(100%,min(92vw,min(52dvh,420px)))] mx-auto lg:mx-0">
+          <div className="flex gap-1.5 sm:gap-2 items-stretch">
+            <ReviewEvalBar
+              scoreCp={scoreCp}
+              className="self-stretch min-h-[120px] w-6 sm:w-7 shrink-0"
+            />
+            <div className="flex-1 min-w-0">
               <ReviewBoard
                 fen={fen}
                 orientation={orientation}
                 lastMove={lastMove}
                 arrows={showBestArrow ? arrows : []}
                 interactive={tab === "analysis"}
+                className="!max-h-[min(52dvh,420px)]"
               />
             </div>
           </div>
-          <MoveNavigator
-            moves={result.moves}
-            cursor={cursor}
-            onCursor={setCursor}
-          />
+          {/* Sticky seek bar on small screens — never buried under huge board */}
+          <div className="sticky bottom-16 lg:bottom-2 z-20">
+            <MoveNavigator
+              moves={result.moves}
+              cursor={cursor}
+              onCursor={setCursor}
+              compact
+            />
+          </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#12161c] overflow-hidden flex flex-col max-h-[calc(100dvh-8rem)]">
+        <div className="rounded-xl border border-white/[0.07] bg-[#12161c] overflow-hidden flex flex-col max-h-[min(70dvh,calc(100dvh-8rem))] lg:max-h-[calc(100dvh-7rem)]">
           {/* Tabs */}
           <div className="flex border-b border-white/[0.06]">
             {(
@@ -245,7 +298,17 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
                 onShowBest={() => setShowBestArrow(!showBestArrow)}
               />
             )}
-            {tab === "insights" && <InsightsTab result={result} />}
+            {tab === "insights" && (
+              <Suspense
+                fallback={
+                  <div className="text-sm text-[var(--text-dim)] py-8 text-center">
+                    Loading charts…
+                  </div>
+                }
+              >
+                <InsightsTab result={result} />
+              </Suspense>
+            )}
           </div>
         </div>
       </div>

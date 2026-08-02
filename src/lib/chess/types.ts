@@ -74,7 +74,8 @@ export type TimeControlId =
   | "5+0"
   | "10+0"
   | "15+10"
-  | "30+0";
+  | "30+0"
+  | "unlimited";
 
 export interface TimeControl {
   id: TimeControlId;

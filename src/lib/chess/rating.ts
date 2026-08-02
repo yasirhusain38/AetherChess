@@ -79,7 +79,8 @@ export function applyGameResult(opts: {
 }
 
 export function categoryFromTimeControl(id: string): TcCategory {
-  if (id.startsWith("1")) return "bullet";
+  if (id === "unlimited") return "classical";
+  if (id.startsWith("1") && !id.startsWith("10") && !id.startsWith("15")) return "bullet";
   if (id.startsWith("3") || id.startsWith("5")) return "blitz";
   if (id.startsWith("10") || id.startsWith("15")) return "rapid";
   return "classical";

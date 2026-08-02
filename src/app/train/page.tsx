@@ -4,12 +4,28 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Chess } from "chess.js";
-import { CheckCircle2, Flame, GraduationCap, Timer, Zap } from "lucide-react";
+import {
+  CheckCircle2,
+  Flame,
+  GraduationCap,
+  Timer,
+  Zap,
+  Target,
+  Swords,
+} from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { getCoachPlan } from "@/lib/coach";
 import { playSound, soundFromSan } from "@/lib/chess/sound";
 import { useSettings } from "@/lib/hooks/useSettings";
-import { PUZZLES } from "@/lib/puzzles";
+import {
+  PUZZLES,
+  PUZZLE_THEMES,
+  matchPuzzleSan,
+  puzzlesByFamily,
+  puzzlesByTheme,
+  randomPuzzle,
+  type Puzzle,
+} from "@/lib/puzzles";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import {
   claimQuest,
@@ -20,9 +36,13 @@ import {
 import { bumpStats } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
-function tabFromMode(mode: string | null): "plan" | "puzzles" | "storm" {
+type Tab = "plan" | "puzzles" | "storm" | "rush" | "endgame";
+
+function tabFromMode(mode: string | null): Tab {
   if (mode === "storm") return "storm";
-  if (mode === "puzzles" || mode === "endgame") return "puzzles";
+  if (mode === "rush") return "rush";
+  if (mode === "endgame") return "endgame";
+  if (mode === "puzzles") return "puzzles";
   return "plan";
 }
 
@@ -31,46 +51,66 @@ function TrainInner() {
   const mode = search.get("mode");
   const { settings } = useSettings();
   const plan = useMemo(() => getCoachPlan(), []);
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  // Remount via key when mode changes (see TrainLoader)
-  const [tab, setTab] = useState<"plan" | "puzzles" | "storm">(() => tabFromMode(mode));
+  const [tab, setTab] = useState<Tab>(() => tabFromMode(mode));
+  const [theme, setTheme] = useState<string>("All");
+
+  const pool = useMemo(() => {
+    if (tab === "endgame") return puzzlesByFamily("endgame");
+    return puzzlesByTheme(theme);
+  }, [tab, theme]);
 
   // Puzzles
-  const [puzzleIndex, setPuzzleIndex] = useState(0);
+  const [puzzle, setPuzzle] = useState<Puzzle>(PUZZLES[0]);
   const [puzzleFen, setPuzzleFen] = useState(PUZZLES[0].fen);
   const [solutionIdx, setSolutionIdx] = useState(0);
   const [msg, setMsg] = useState("Find the best move.");
   const [solved, setSolved] = useState(0);
   const [failed, setFailed] = useState(0);
 
-  // Storm
+  // Storm (3 min)
   const [stormActive, setStormActive] = useState(false);
   const [stormLeft, setStormLeft] = useState(180);
   const [stormScore, setStormScore] = useState(0);
-  const [stormIndex, setStormIndex] = useState(0);
+  const [stormPuzzle, setStormPuzzle] = useState<Puzzle>(PUZZLES[0]);
   const [stormFen, setStormFen] = useState(PUZZLES[0].fen);
   const [stormSolIdx, setStormSolIdx] = useState(0);
   const [stormBest, setStormBest] = useState(0);
   const stormScoreRef = useRef(0);
   const stormEndedRef = useRef(false);
 
-  const puzzle = PUZZLES[puzzleIndex % PUZZLES.length];
-  const weeklyPct = Math.round((plan.weeklyDoneMinutes / plan.weeklyGoalMinutes) * 100);
+  // Rush (60s)
+  const [rushActive, setRushActive] = useState(false);
+  const [rushLeft, setRushLeft] = useState(60);
+  const [rushScore, setRushScore] = useState(0);
+  const [rushBest, setRushBest] = useState(0);
+  const [rushPuzzle, setRushPuzzle] = useState<Puzzle>(PUZZLES[0]);
+  const [rushFen, setRushFen] = useState(PUZZLES[0].fen);
+  const [rushSolIdx, setRushSolIdx] = useState(0);
+  const rushScoreRef = useRef(0);
+  const rushEndedRef = useRef(false);
 
-  const loadPuzzle = (idx: number) => {
-    const p = PUZZLES[idx % PUZZLES.length];
-    setPuzzleIndex(idx);
-    setPuzzleFen(p.fen);
+  const loadPuzzle = (p?: Puzzle) => {
+    const next = p ?? randomPuzzle(pool.length ? pool : PUZZLES);
+    setPuzzle(next);
+    setPuzzleFen(next.fen);
     setSolutionIdx(0);
-    setMsg(`${p.theme} · ${p.rating} · Your move`);
+    setMsg(`${next.theme} · ${next.rating} · Your move`);
   };
 
-  const loadStormPuzzle = (idx: number) => {
-    const p = PUZZLES[idx % PUZZLES.length];
-    setStormIndex(idx);
-    setStormFen(p.fen);
-    setStormSolIdx(0);
-  };
+  // Load once when switching tab/theme — avoid mid-solve resets
+  useEffect(() => {
+    if (tab === "puzzles" || tab === "endgame") {
+      const p =
+        tab === "endgame"
+          ? randomPuzzle(puzzlesByFamily("endgame"))
+          : randomPuzzle(puzzlesByTheme(theme));
+      setPuzzle(p);
+      setPuzzleFen(p.fen);
+      setSolutionIdx(0);
+      setMsg(p.hint ? `${p.theme} · ${p.rating} — ${p.hint}` : `${p.theme} · ${p.rating}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, theme]);
 
   useEffect(() => {
     if (!stormActive) return;
@@ -93,123 +133,196 @@ function TrainInner() {
     return () => window.clearInterval(id);
   }, [stormActive, settings.sound]);
 
+  useEffect(() => {
+    if (!rushActive) return;
+    rushEndedRef.current = false;
+    const started = Date.now();
+    const total = 60_000;
+    const id = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((total - (Date.now() - started)) / 1000));
+      setRushLeft(left);
+      if (left <= 0 && !rushEndedRef.current) {
+        rushEndedRef.current = true;
+        window.clearInterval(id);
+        setRushActive(false);
+        const score = rushScoreRef.current;
+        setRushBest((b) => Math.max(b, score));
+        playSound("gameEnd", settings.sound);
+      }
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [rushActive, settings.sound]);
+
   const startStorm = () => {
     stormScoreRef.current = 0;
     stormEndedRef.current = false;
     setStormActive(true);
     setStormLeft(180);
     setStormScore(0);
-    loadStormPuzzle(Math.floor(Math.random() * PUZZLES.length));
+    const p = randomPuzzle();
+    setStormPuzzle(p);
+    setStormFen(p.fen);
+    setStormSolIdx(0);
   };
 
-  const onPuzzleMove = (m: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
-    const c = new Chess(puzzleFen);
+  const startRush = () => {
+    rushScoreRef.current = 0;
+    rushEndedRef.current = false;
+    setRushActive(true);
+    setRushLeft(60);
+    setRushScore(0);
+    const p = randomPuzzle(puzzlesByFamily("mate").concat(puzzlesByFamily("tactics")));
+    setRushPuzzle(p);
+    setRushFen(p.fen);
+    setRushSolIdx(0);
+  };
+
+  const solveStep = (
+    fen: string,
+    p: Puzzle,
+    solIdx: number,
+    m: { from: string; to: string; promotion?: string },
+  ):
+    | { ok: false }
+    | { ok: true; fen: string; solIdx: number; done: boolean } => {
+    if (solIdx >= p.solutionSan.length) return { ok: false };
+    const c = new Chess(fen);
+    // Must be the side to move matching puzzle at start of line
     let moved;
     try {
-      moved = c.move({ from: m.from, to: m.to, promotion: m.promotion ?? "q" });
+      moved = c.move({
+        from: m.from,
+        to: m.to,
+        promotion: (m.promotion as "q" | "r" | "b" | "n") || "q",
+      });
     } catch {
-      return false;
+      return { ok: false };
     }
-    if (!moved) return false;
+    if (!moved) return { ok: false };
+    const expected = p.solutionSan[solIdx];
+    if (!matchPuzzleSan(moved.san, expected)) return { ok: false };
     soundFromSan(moved.san, settings.sound);
-
-    const expected = puzzle.solutionSan[solutionIdx];
-    if (moved.san === expected || moved.san.replace("=", "") === expected.replace("=", "")) {
-      let nextIdx = solutionIdx + 1;
-      setPuzzleFen(c.fen());
-      if (nextIdx >= puzzle.solutionSan.length) {
-        setMsg("Solved!");
-        setSolved((s) => s + 1);
-        bumpStats({ puzzlesSolved: 1 });
-        try {
-          const r = trackPuzzle();
-          emitRewardToast({ gain: r.gain, bonus: r.bonus, reason: "Puzzle" });
-        } catch {
-          /* ignore */
-        }
-        playSound("success", settings.sound);
-        window.setTimeout(() => loadPuzzle(puzzleIndex + 1), 550);
-        return true;
-      }
-      const reply = puzzle.solutionSan[nextIdx];
+    let nextIdx = solIdx + 1;
+    let nextFen = c.fen();
+    // Auto-play forced opponent reply from the solution line
+    if (nextIdx < p.solutionSan.length) {
       try {
-        const replyMove = c.move(reply);
-        if (replyMove) {
-          setPuzzleFen(c.fen());
+        const reply = c.move(p.solutionSan[nextIdx]);
+        if (reply) {
+          soundFromSan(reply.san, settings.sound);
+          nextFen = c.fen();
           nextIdx += 1;
-          setSolutionIdx(nextIdx);
-          if (nextIdx >= puzzle.solutionSan.length) {
-            setMsg("Solved!");
-            setSolved((s) => s + 1);
-            bumpStats({ puzzlesSolved: 1 });
-            try {
-              const r = trackPuzzle();
-              emitRewardToast({ gain: r.gain, bonus: r.bonus, reason: "Puzzle" });
-            } catch {
-              /* ignore */
-            }
-            playSound("success", settings.sound);
-            window.setTimeout(() => loadPuzzle(puzzleIndex + 1), 550);
-          } else setMsg("Good — keep going.");
-          return true;
         }
       } catch {
-        /* continue */
+        // If reply illegal, still accept user move and stop line
+        return { ok: true, fen: nextFen, solIdx: nextIdx, done: true };
       }
-      setSolutionIdx(nextIdx);
-      setMsg("Good — keep going.");
-      return true;
     }
-
-    setMsg(`Not it. Idea starts with ${expected}.`);
-    setFailed((f) => f + 1);
-    playSound("error", settings.sound);
-    setPuzzleFen(puzzle.fen);
-    setSolutionIdx(0);
-    return false;
+    return {
+      ok: true,
+      fen: nextFen,
+      solIdx: nextIdx,
+      done: nextIdx >= p.solutionSan.length,
+    };
   };
 
-  const onStormMove = (m: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
-    if (!stormActive) return false;
-    const p = PUZZLES[stormIndex % PUZZLES.length];
-    const c = new Chess(stormFen);
-    let moved;
-    try {
-      moved = c.move({ from: m.from, to: m.to, promotion: m.promotion ?? "q" });
-    } catch {
+  const onPuzzleMove = (m: { from: string; to: string; promotion?: string }) => {
+    const r = solveStep(puzzleFen, puzzle, solutionIdx, m);
+    if (!r.ok) {
+      setMsg(
+        puzzle.hint
+          ? `Not quite. Hint: ${puzzle.hint}`
+          : `Not it. Try ${puzzle.solutionSan[solutionIdx]}.`,
+      );
+      setFailed((f) => f + 1);
+      playSound("error", settings.sound);
+      // Reset position but don't thrash theme loader
+      setPuzzleFen(puzzle.fen);
+      setSolutionIdx(0);
       return false;
     }
-    if (!moved) return false;
-    const expected = p.solutionSan[stormSolIdx];
-    if (moved.san === expected || moved.san.replace("=", "") === expected.replace("=", "")) {
-      let next = stormSolIdx + 1;
-      setStormFen(c.fen());
-      if (next < p.solutionSan.length) {
-        try {
-          const r = c.move(p.solutionSan[next]);
-          if (r) {
-            setStormFen(c.fen());
-            next += 1;
-          }
-        } catch {
-          /* */
-        }
+    setPuzzleFen(r.fen);
+    setSolutionIdx(r.solIdx);
+    if (r.done) {
+      setMsg("Solved! Nice.");
+      setSolved((s) => s + 1);
+      bumpStats({ puzzlesSolved: 1 });
+      try {
+        const xp = trackPuzzle();
+        emitRewardToast({ gain: xp.gain, bonus: xp.bonus, reason: "Puzzle" });
+      } catch {
+        /* */
       }
-      if (next >= p.solutionSan.length) {
-        setStormScore((s) => {
-          const ns = s + 1;
-          stormScoreRef.current = ns;
-          return ns;
-        });
-        playSound("success", settings.sound);
-        loadStormPuzzle(stormIndex + 1 + Math.floor(Math.random() * 2));
-      } else setStormSolIdx(next);
-      return true;
-    }
-    playSound("error", settings.sound);
-    loadStormPuzzle(stormIndex + 1);
-    return false;
+      playSound("success", settings.sound);
+      window.setTimeout(() => loadPuzzle(), 600);
+    } else setMsg("Good — keep going.");
+    return true;
   };
+
+  const onStormMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (!stormActive) return false;
+    const r = solveStep(stormFen, stormPuzzle, stormSolIdx, m);
+    if (!r.ok) {
+      playSound("error", settings.sound);
+      const p = randomPuzzle();
+      setStormPuzzle(p);
+      setStormFen(p.fen);
+      setStormSolIdx(0);
+      return false;
+    }
+    setStormFen(r.fen);
+    setStormSolIdx(r.solIdx);
+    if (r.done) {
+      setStormScore((s) => {
+        const ns = s + 1;
+        stormScoreRef.current = ns;
+        return ns;
+      });
+      playSound("success", settings.sound);
+      const p = randomPuzzle();
+      setStormPuzzle(p);
+      setStormFen(p.fen);
+      setStormSolIdx(0);
+    }
+    return true;
+  };
+
+  const onRushMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (!rushActive) return false;
+    const r = solveStep(rushFen, rushPuzzle, rushSolIdx, m);
+    if (!r.ok) {
+      playSound("error", settings.sound);
+      // Rush: wrong move skips (no reset to start — Chess.com style skip)
+      const p = randomPuzzle(puzzlesByFamily("tactics").concat(puzzlesByFamily("mate")));
+      setRushPuzzle(p);
+      setRushFen(p.fen);
+      setRushSolIdx(0);
+      return false;
+    }
+    setRushFen(r.fen);
+    setRushSolIdx(r.solIdx);
+    if (r.done) {
+      setRushScore((s) => {
+        const ns = s + 1;
+        rushScoreRef.current = ns;
+        return ns;
+      });
+      try {
+        trackPuzzle();
+      } catch {
+        /* */
+      }
+      bumpStats({ puzzlesSolved: 1 });
+      playSound("success", settings.sound);
+      const p = randomPuzzle(puzzlesByFamily("tactics").concat(puzzlesByFamily("mate")));
+      setRushPuzzle(p);
+      setRushFen(p.fen);
+      setRushSolIdx(0);
+    }
+    return true;
+  };
+
+  const weeklyPct = Math.round((plan.weeklyDoneMinutes / plan.weeklyGoalMinutes) * 100);
 
   return (
     <div className="fade-up space-y-6">
@@ -227,7 +340,9 @@ function TrainInner() {
           [
             ["plan", "Coach plan"],
             ["puzzles", "Puzzles"],
+            ["rush", "Puzzle Rush"],
             ["storm", "Puzzle Storm"],
+            ["endgame", "Endgame"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -253,190 +368,187 @@ function TrainInner() {
               {loadEngagement().streak} day streak
             </span>
           </div>
-
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-3">
-            <div className="section-title">Daily quests (open loops)</div>
-            <p className="text-[11px] text-[var(--text-dim)]">
-              Unfinished goals stay in working memory — complete them for XP.
-            </p>
+          <div className="progress-bar">
+            <span style={{ width: `${weeklyPct}%` }} />
+          </div>
+          <p className="text-xs text-[var(--text-dim)]">
+            Weekly minutes {plan.weeklyDoneMinutes}/{plan.weeklyGoalMinutes}
+          </p>
+          <div className="grid sm:grid-cols-3 gap-2">
+            <Link href="/train?mode=rush" className="btn btn-secondary justify-start">
+              <Zap size={16} /> Puzzle Rush
+            </Link>
+            <Link href="/train/battle" className="btn btn-secondary justify-start">
+              <Swords size={16} /> Puzzle Battle
+            </Link>
+            <Link href="/train?mode=storm" className="btn btn-secondary justify-start">
+              <Timer size={16} /> Storm
+            </Link>
+            <Link href="/train?mode=endgame" className="btn btn-secondary justify-start">
+              <Target size={16} /> Endgames
+            </Link>
+          </div>
+          <div className="space-y-2">
             {getDailyQuests().map((q) => (
               <div
                 key={q.id}
-                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 text-sm rounded-xl border border-white/8 px-3 py-2"
               >
-                <div className="min-w-0">
+                <div>
                   <div className="font-medium">{q.title}</div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    {q.progress}/{q.target} · {q.detail}
-                  </div>
-                  <div className="progress-bar mt-1 max-w-xs">
-                    <span
-                      style={{ width: `${Math.min(100, (q.progress / q.target) * 100)}%` }}
-                    />
+                    {q.progress}/{q.target}
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Link href={q.href} className="btn btn-secondary !py-1.5 !text-xs">
+                  <Link href={q.href} className="btn btn-ghost !py-1.5 !text-xs">
                     Go
                   </Link>
                   <button
                     type="button"
                     className="btn btn-primary !py-1.5 !text-xs"
-                    disabled={q.done || q.progress < q.target}
+                    disabled={!q.done}
                     onClick={() => {
                       const r = claimQuest(q.id);
-                      if (r) emitRewardToast({ gain: r.gain, bonus: r.bonus, reason: q.title });
+                      if (r)
+                        emitRewardToast({
+                          gain: r.gain,
+                          bonus: r.bonus,
+                          reason: q.title,
+                        });
                     }}
                   >
-                    {q.done ? "Claimed" : `+${q.xp} XP`}
+                    <CheckCircle2 size={12} /> Claim
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
-          <div className="progress-bar">
-            <span style={{ width: `${weeklyPct}%` }} />
-          </div>
-          <div className="text-xs text-[var(--text-muted)]">
-            {plan.weeklyDoneMinutes}/{plan.weeklyGoalMinutes} min this week
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-3">
-            {plan.quests.map((q) => (
-              <div
-                key={q.id}
-                className={cn(
-                  "rounded-2xl border p-4 space-y-2",
-                  done[q.id]
-                    ? "border-emerald-400/30 bg-emerald-400/10"
-                    : "border-white/10 bg-white/[0.02]",
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wide text-[var(--text-dim)]">
-                      {q.tag} · {q.minutes}m · {q.xp} XP
-                    </div>
-                    <div className="font-medium mt-0.5">{q.title}</div>
-                    <p className="text-xs text-[var(--text-muted)] mt-1">{q.detail}</p>
-                  </div>
-                  {done[q.id] && <CheckCircle2 className="text-emerald-300 shrink-0" size={18} />}
-                </div>
-                <div className="flex gap-2">
-                  <Link href={q.href} className="btn btn-secondary !py-1.5 !text-xs">
-                    Open
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn btn-ghost !py-1.5 !text-xs"
-                    onClick={() => setDone((d) => ({ ...d, [q.id]: !d[q.id] }))}
-                  >
-                    {done[q.id] ? "Undo" : "Mark done"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {plan.weaknesses.map((w) => (
-              <span key={w} className="chip !cursor-default">
-                {w}
-              </span>
             ))}
           </div>
         </div>
       )}
 
-      {tab === "puzzles" && (
+      {(tab === "puzzles" || tab === "endgame") && (
         <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
-          <div className="space-y-3 max-w-[min(100%,560px)]">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold">Unlimited puzzles</div>
-              <div className="text-xs text-[var(--text-muted)]">
-                Solved {solved} · Misses {failed}
-              </div>
-            </div>
+          <div className="max-w-[min(100%,520px)] space-y-3">
             <ChessBoard
               fen={puzzleFen}
+              interactive
               onMove={onPuzzleMove}
               boardThemeId={settings.boardTheme}
               showLegalMoves={settings.showLegalMoves}
               showCoordinates={settings.coord}
+              orientation={puzzle.sideToMove === "b" ? "black" : "white"}
             />
-            <p className="text-sm text-[var(--text-muted)]">{msg}</p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn btn-secondary !py-2"
-                onClick={() => loadPuzzle(puzzleIndex + 1)}
-              >
-                Skip
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost !py-2"
-                onClick={() => loadPuzzle(puzzleIndex)}
-              >
-                Reset
-              </button>
-            </div>
+            <p className="text-sm text-emerald-300">{msg}</p>
           </div>
-          <div className="panel p-4 space-y-2 text-sm text-[var(--text-muted)]">
-            <div>
-              Theme: <span className="text-white">{puzzle.theme}</span>
+          <div className="panel p-4 space-y-3">
+            {tab === "puzzles" && (
+              <>
+                <div className="section-title">Theme</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PUZZLE_THEMES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={cn("chip !text-xs", theme === t && "chip-active")}
+                      onClick={() => setTheme(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {tab === "endgame" && (
+              <p className="text-sm text-[var(--text-muted)]">
+                King &amp; pawn technique, opposition, and rook endgames. Pool:{" "}
+                {pool.length} positions.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="glass rounded-xl p-3">
+                <div className="text-[10px] text-[var(--text-dim)] uppercase">Solved</div>
+                <div className="font-mono text-xl text-emerald-400">{solved}</div>
+              </div>
+              <div className="glass rounded-xl p-3">
+                <div className="text-[10px] text-[var(--text-dim)] uppercase">Misses</div>
+                <div className="font-mono text-xl text-amber-400">{failed}</div>
+              </div>
             </div>
-            <div>
-              Rating: <span className="font-mono text-white">{puzzle.rating}</span>
+            <div className="text-xs text-[var(--text-dim)]">
+              Rating band ~{puzzle.rating} · {puzzle.theme}
             </div>
-            <button type="button" className="btn btn-primary w-full mt-2" onClick={() => setTab("storm")}>
-              <Zap size={16} /> Try Puzzle Storm
+            <button type="button" className="btn btn-secondary w-full" onClick={() => loadPuzzle()}>
+              Next puzzle
             </button>
+            <Link href="/play" className="btn btn-ghost w-full !text-xs">
+              <Swords size={14} /> Practice vs bot
+            </Link>
           </div>
         </div>
       )}
 
       {tab === "storm" && (
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
-          <div className="space-y-3 max-w-[min(100%,560px)]">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold flex items-center gap-2">
-                <Timer size={18} className="text-orange-300" />
-                Puzzle Storm · 3:00
-              </div>
-              <div className="font-mono text-lg">
-                {Math.floor(stormLeft / 60)}:{(stormLeft % 60).toString().padStart(2, "0")}
-              </div>
-            </div>
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
+          <div className="max-w-[min(100%,520px)]">
             <ChessBoard
               fen={stormFen}
-              onMove={onStormMove}
               interactive={stormActive}
+              onMove={onStormMove}
               boardThemeId={settings.boardTheme}
               showLegalMoves={settings.showLegalMoves}
               showCoordinates={settings.coord}
             />
-            {!stormActive && stormLeft === 0 && (
-              <p className="text-sm text-amber-300">
-                Time! Score {stormScore}. Best this session {Math.max(stormBest, stormScore)}.
-              </p>
-            )}
           </div>
           <div className="panel p-4 space-y-3">
-            <div className="text-3xl font-semibold font-mono">{stormScore}</div>
-            <div className="text-xs text-[var(--text-dim)]">puzzles solved</div>
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              onClick={startStorm}
-              disabled={stormActive}
-            >
-              {stormActive ? "Storm running…" : "Start Storm"}
-            </button>
-            <p className="text-xs text-[var(--text-muted)]">
-              Solve as many as you can in 3 minutes. Wrong move skips to the next puzzle. Unlimited
-              & free.
+            <div className="section-title flex items-center gap-2">
+              <Timer size={12} /> Puzzle Storm · 3:00
+            </div>
+            <div className="text-4xl font-mono font-semibold text-amber-300">
+              {Math.floor(stormLeft / 60)}:{(stormLeft % 60).toString().padStart(2, "0")}
+            </div>
+            <div className="text-2xl font-mono">Score {stormScore}</div>
+            <div className="text-xs text-[var(--text-dim)]">Best {stormBest}</div>
+            {!stormActive ? (
+              <button type="button" className="btn btn-primary w-full" onClick={startStorm}>
+                Start storm
+              </button>
+            ) : (
+              <p className="text-sm text-emerald-300 animate-pulse-soft">Go go go…</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "rush" && (
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
+          <div className="max-w-[min(100%,520px)]">
+            <ChessBoard
+              fen={rushFen}
+              interactive={rushActive}
+              onMove={onRushMove}
+              boardThemeId={settings.boardTheme}
+              showLegalMoves={settings.showLegalMoves}
+              showCoordinates={settings.coord}
+            />
+          </div>
+          <div className="panel p-4 space-y-3">
+            <div className="section-title flex items-center gap-2">
+              <Zap size={12} className="text-amber-400" /> Puzzle Rush · 60s
+            </div>
+            <div className="text-4xl font-mono font-semibold text-rose-300">{rushLeft}s</div>
+            <div className="text-2xl font-mono">Solved {rushScore}</div>
+            <div className="text-xs text-[var(--text-dim)]">Session best {rushBest}</div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Wrong move skips to the next puzzle. Maximize solves in 60 seconds.
             </p>
+            {!rushActive ? (
+              <button type="button" className="btn btn-primary w-full" onClick={startRush}>
+                Start rush
+              </button>
+            ) : (
+              <p className="text-sm text-amber-300 animate-pulse-soft">Rush mode active</p>
+            )}
           </div>
         </div>
       )}
@@ -444,16 +556,10 @@ function TrainInner() {
   );
 }
 
-function TrainLoader() {
-  const search = useSearchParams();
-  const mode = search.get("mode") ?? "plan";
-  return <TrainInner key={mode} />;
-}
-
 export default function TrainPage() {
   return (
-    <Suspense fallback={<div className="text-[var(--text-muted)]">Loading train…</div>}>
-      <TrainLoader />
+    <Suspense fallback={<div className="text-sm text-[var(--text-dim)]">Loading train…</div>}>
+      <TrainInner />
     </Suspense>
   );
 }

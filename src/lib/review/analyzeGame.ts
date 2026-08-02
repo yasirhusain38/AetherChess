@@ -214,28 +214,34 @@ export async function analyzeGamePgn(
     }
 
     const played = history[i];
+    const playedUci = uciOf(played.from, played.to, played.promotion);
+    const isBestMove = bestUci === playedUci;
+
     chess.move(played);
     const fenAfter = chess.fen();
 
-    // Eval after played move (from next STM) — re-search or approximate
-    let afterWhiteCp = prevWhiteCp;
-    try {
-      const after = await sf.analyzeFen(fenAfter, { depth: Math.max(10, depth - 2) });
-      afterWhiteCp = toWhiteCp(after.scoreCp, after.mate, chess.turn());
-    } catch {
-      // approximate from best if played best
-      afterWhiteCp = bestWhiteCp;
+    // PERF: skip second engine search when played move was best (major speedup).
+    // Only re-search after inaccuracies / non-best moves.
+    let afterWhiteCp = bestWhiteCp;
+    if (!isBestMove) {
+      try {
+        const after = await sf.analyzeFen(fenAfter, {
+          depth: Math.max(10, depth - 4),
+        });
+        afterWhiteCp = toWhiteCp(after.scoreCp, after.mate, chess.turn());
+      } catch {
+        afterWhiteCp = bestWhiteCp;
+      }
     }
     evalGraph.push(afterWhiteCp);
 
     // CPL from mover POV: how much worse than best
     const playedGain = side === "w" ? afterWhiteCp - prevWhiteCp : prevWhiteCp - afterWhiteCp;
     const bestGain = side === "w" ? bestWhiteCp - prevWhiteCp : prevWhiteCp - bestWhiteCp;
-    const cpl = Math.max(0, Math.round(bestGain - playedGain));
+    const cpl = isBestMove ? 0 : Math.max(0, Math.round(bestGain - playedGain));
 
-    const playedUci = uciOf(played.from, played.to, played.promotion);
     const isBook = i < 12 && (OPENING_BOOK.has(playedUci) || i < 6);
-    const isBest = bestUci === playedUci || cpl <= 8;
+    const isBest = isBestMove || cpl <= 8;
     const isSacrifice =
       Boolean(played.captured) &&
       ["q", "r"].includes(played.piece) === false &&

@@ -42,6 +42,14 @@ export const TIME_CONTROLS: TimeControl[] = [
   { id: "10+0", label: "10+0", category: "rapid", baseMs: 600_000, incrementMs: 0 },
   { id: "15+10", label: "15+10", category: "rapid", baseMs: 900_000, incrementMs: 10_000 },
   { id: "30+0", label: "30+0", category: "classical", baseMs: 1_800_000, incrementMs: 0 },
+  // No clock flag — unlimited thinking (still free forever)
+  {
+    id: "unlimited",
+    label: "∞ Unlimited",
+    category: "classical",
+    baseMs: 24 * 3600_000,
+    incrementMs: 0,
+  },
 ];
 
 export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

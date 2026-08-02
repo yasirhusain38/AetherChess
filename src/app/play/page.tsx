@@ -16,9 +16,22 @@ import {
 } from "@/lib/chess/bot";
 import { TIME_CONTROLS } from "@/lib/chess/constants";
 import { classifyGame } from "@/lib/chess/analysis";
-import { safeChess960Fen } from "@/lib/chess/chess960";
 import { engineMove } from "@/lib/chess/engine";
 import { buildPgn, resultFromChess } from "@/lib/chess/pgn";
+import {
+  VARIANT_META,
+  dropVariantPiece,
+  initialVariantState,
+  playVariantMove,
+  pocketList,
+  startFenForVariant,
+  variantStatusLine,
+  type GameVariant,
+  type PocketPiece,
+  type VariantState,
+} from "@/lib/chess/variants";
+import { useChessHotkeys } from "@/lib/hooks/useChessHotkeys";
+import { ChessPiece } from "@/components/chess/ChessPiece";
 import {
   applyGameResult,
   categoryFromTimeControl,
@@ -35,7 +48,6 @@ import { cn, formatRating } from "@/lib/utils";
 
 type Phase = "lobby" | "playing" | "ended";
 type Mode = "bot" | "twin" | "pass";
-type Variant = "standard" | "chess960";
 
 interface PendingPromotion {
   from: string;
@@ -56,8 +68,14 @@ function PlayInner() {
   const [colorChoice, setColorChoice] = useState<"white" | "black" | "random">("white");
   const [botKey, setBotKey] = useState(presetBot && BOT_PRESETS[presetBot] ? presetBot : "nova");
   const [useEngineBot, setUseEngineBot] = useState(true);
-  const [variant, setVariant] = useState<Variant>("standard");
+  const [variant, setVariant] = useState<GameVariant>("standard");
+  const [variantState, setVariantState] = useState<VariantState>(() =>
+    initialVariantState("standard"),
+  );
+  const variantStateRef = useRef(variantState);
   const [playerColor, setPlayerColor] = useState<"w" | "b">("w");
+  const [boardOrientation, setBoardOrientation] = useState<"white" | "black" | null>(null);
+  const [dropPiece, setDropPiece] = useState<PocketPiece | null>(null);
   const [fen, setFen] = useState(() => new Chess().fen());
   const [history, setHistory] = useState<string[]>([]);
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
@@ -109,6 +127,9 @@ function PlayInner() {
     fenRef.current = fen;
   }, [fen]);
   useEffect(() => {
+    variantStateRef.current = variantState;
+  }, [variantState]);
+  useEffect(() => {
     whiteMsRef.current = whiteMs;
   }, [whiteMs]);
   useEffect(() => {
@@ -118,17 +139,28 @@ function PlayInner() {
     phaseRef.current = phase;
   }, [phase]);
 
-  const orientation =
-    mode === "pass" ? (game.turn() === "w" ? "white" : "black") : playerColor === "w" ? "white" : "black";
+  // Prefer manual flip; otherwise follow player color (pass-and-play follows side to move)
+  const orientation: "white" | "black" =
+    boardOrientation ??
+    (mode === "pass"
+      ? game.turn() === "w"
+        ? "white"
+        : "black"
+      : playerColor === "w"
+        ? "white"
+        : "black");
 
   const persistGame = useCallback(
     (result: string, reason: string, moves: string[]) => {
-      const blackName =
-        mode === "pass" ? "Player 2" : mode === "twin" ? bot.name : bot.name;
+      const blackName = mode === "pass" ? "Player 2" : bot.name;
+      const white =
+        mode === "pass" ? "Player 1" : playerColor === "w" ? whiteName : blackName;
+      const black =
+        mode === "pass" ? "Player 2" : playerColor === "b" ? whiteName : blackName;
       const pgn = buildPgn({
         moves,
-        white: mode === "pass" ? "Player 1" : playerColor === "w" ? whiteName : blackName,
-        black: mode === "pass" ? "Player 2" : playerColor === "b" ? whiteName : blackName,
+        white,
+        black,
         result,
         event: mode === "pass" ? "Aether Pass & Play" : "Aether Bot Match",
         timeControl: tc.id,
@@ -136,77 +168,96 @@ function PlayInner() {
 
       let accuracyWhite: number | undefined;
       let accuracyBlack: number | undefined;
+      let reviewLine = reason;
       try {
         const summary = classifyGame(moves);
         accuracyWhite = summary.accuracyWhite;
         accuracyBlack = summary.accuracyBlack;
-        setReviewNote(
-          `Accuracy · White ${summary.accuracyWhite}% · Black ${summary.accuracyBlack}% · ${summary.criticalMoments.length} critical moments · ${reason}`,
-        );
+        reviewLine = `Accuracy · White ${summary.accuracyWhite}% · Black ${summary.accuracyBlack}% · ${summary.criticalMoments.length} critical moments · ${reason}`;
       } catch {
-        setReviewNote(reason);
+        /* keep reason */
       }
 
-      const saved = saveGame({
-        pgn,
-        result,
-        white: mode === "pass" ? "Player 1" : playerColor === "w" ? whiteName : blackName,
-        black: mode === "pass" ? "Player 2" : playerColor === "b" ? whiteName : blackName,
-        timeControl: tc.id,
-        mode: mode === "twin" ? "twin" : mode === "pass" ? "pass" : "bot",
-        accuracyWhite,
-        accuracyBlack,
-      });
-      setSavedId(saved.id);
+      let savedIdLocal: string | null = null;
+      try {
+        const saved = saveGame({
+          pgn,
+          result,
+          white,
+          black,
+          timeControl: tc.id,
+          mode: mode === "twin" ? "twin" : mode === "pass" ? "pass" : "bot",
+          accuracyWhite,
+          accuracyBlack,
+        });
+        savedIdLocal = saved.id;
+      } catch {
+        /* storage full / private mode */
+      }
 
       const youWon =
         mode === "pass"
           ? false
-          : (result === "1-0" && playerColor === "w") || (result === "0-1" && playerColor === "b");
+          : (result === "1-0" && playerColor === "w") ||
+            (result === "0-1" && playerColor === "b");
       const youLost =
         mode === "pass"
           ? false
-          : (result === "0-1" && playerColor === "w") || (result === "1-0" && playerColor === "b");
-      bumpStats({
-        gamesPlayed: 1,
-        wins: youWon ? 1 : 0,
-        losses: youLost ? 1 : 0,
-        draws: result === "1/2-1/2" ? 1 : 0,
-        twinSessions: mode === "twin" ? 1 : 0,
-      });
+          : (result === "0-1" && playerColor === "w") ||
+            (result === "1-0" && playerColor === "b");
+      const isDraw = result === "1/2-1/2";
 
+      try {
+        bumpStats({
+          gamesPlayed: 1,
+          wins: youWon ? 1 : 0,
+          losses: youLost ? 1 : 0,
+          draws: isDraw ? 1 : 0,
+          twinSessions: mode === "twin" ? 1 : 0,
+        });
+      } catch {
+        /* */
+      }
+
+      // All React state AFTER storage — never nested inside render/setState updaters
+      setReviewNote(reviewLine);
+      if (savedIdLocal) setSavedId(savedIdLocal);
       setGameWon(Boolean(youWon));
-      setGameDraw(result === "1/2-1/2");
+      setGameDraw(isDraw);
+
       try {
         const reward = trackGamePlayed();
         setLastXp(reward.gain);
         emitRewardToast({
           gain: reward.gain,
           bonus: reward.bonus,
-          reason: youWon ? "Win bonus path" : result === "1/2-1/2" ? "Draw XP" : "Lesson XP",
+          reason: youWon ? "Win!" : isDraw ? "Draw XP" : "Lesson XP",
         });
       } catch {
         setLastXp(null);
       }
 
       if (mode !== "pass" && (result === "1-0" || result === "0-1" || result === "1/2-1/2")) {
-        const score: 0 | 0.5 | 1 =
-          result === "1/2-1/2"
+        try {
+          const score: 0 | 0.5 | 1 = isDraw
             ? 0.5
             : (result === "1-0" && playerColor === "w") ||
                 (result === "0-1" && playerColor === "b")
               ? 1
               : 0;
-        const cat = categoryFromTimeControl(tc.id);
-        const upd = applyGameResult({
-          category: cat,
-          oppRating: bot.rating,
-          score,
-          oppName: bot.name,
-        });
-        setRatingNote(
-          `${cat} ${upd.delta >= 0 ? "+" : ""}${upd.delta} → ${upd.rating}`,
-        );
+          const cat = categoryFromTimeControl(tc.id);
+          const upd = applyGameResult({
+            category: cat,
+            oppRating: bot.rating,
+            score,
+            oppName: bot.name,
+          });
+          setRatingNote(
+            `${cat} ${upd.delta >= 0 ? "+" : ""}${upd.delta} → ${upd.rating}`,
+          );
+        } catch {
+          setRatingNote(null);
+        }
       } else {
         setRatingNote(null);
       }
@@ -215,43 +266,61 @@ function PlayInner() {
     [mode, bot.name, bot.rating, playerColor, whiteName, tc.id, settings.sound],
   );
 
+  /** End game safely — never call setState during another component's render. */
   const endGame = useCallback(
     (message: string, result?: string, resigned?: "w" | "b") => {
       if (endedRef.current) return;
       endedRef.current = true;
-      setPhase("ended");
-      setStatus(message);
-      if (tickRef.current) window.clearInterval(tickRef.current);
-      const c = new Chess();
-      for (const san of historyRef.current) {
-        try {
-          c.move(san);
-        } catch {
-          break;
-        }
+      phaseRef.current = "ended";
+      if (tickRef.current) {
+        window.clearInterval(tickRef.current);
+        tickRef.current = null;
       }
-      const res = result ?? resultFromChess(c, resigned);
-      persistGame(res, message, historyRef.current);
+      // Defer all React updates + storage to a macrotask
+      window.setTimeout(() => {
+        try {
+          setPhase("ended");
+          setStatus(message);
+          const c = new Chess();
+          for (const san of historyRef.current) {
+            try {
+              c.move(san);
+            } catch {
+              break;
+            }
+          }
+          const res = result ?? resultFromChess(c, resigned);
+          persistGame(res, message, historyRef.current);
+        } catch (err) {
+          console.error("endGame failed", err);
+          setPhase("ended");
+          setStatus(message);
+        }
+      }, 0);
     },
     [persistGame],
   );
 
+  /** Detect checkmate / draw and show clear human message + result. */
   const checkTerminal = useCallback(
     (c: Chess) => {
       if (c.isCheckmate()) {
-        endGame(c.turn() === "w" ? "Black wins by checkmate." : "White wins by checkmate.");
+        const whiteMated = c.turn() === "w";
+        endGame(
+          whiteMated
+            ? "Checkmate! Black wins."
+            : "Checkmate! White wins.",
+          whiteMated ? "0-1" : "1-0",
+        );
         return true;
       }
       if (c.isDraw()) {
-        endGame(
-          c.isStalemate()
-            ? "Draw by stalemate."
-            : c.isThreefoldRepetition()
-              ? "Draw by repetition."
-              : c.isInsufficientMaterial()
-                ? "Draw — insufficient material."
-                : "Draw.",
-        );
+        let msg = "Draw.";
+        if (c.isStalemate()) msg = "Draw by stalemate.";
+        else if (c.isThreefoldRepetition()) msg = "Draw by threefold repetition.";
+        else if (c.isInsufficientMaterial()) msg = "Draw — insufficient material.";
+        else if (c.isDrawByFiftyMoves()) msg = "Draw by fifty-move rule.";
+        endGame(msg, "1/2-1/2");
         return true;
       }
       return false;
@@ -260,7 +329,7 @@ function PlayInner() {
   );
 
   const startGame = () => {
-    const startFen = variant === "chess960" ? safeChess960Fen() : new Chess().fen();
+    const startFen = startFenForVariant(variant);
     let c: Chess;
     try {
       c = new Chess(startFen);
@@ -280,6 +349,9 @@ function PlayInner() {
       setMode("twin");
     }
 
+    const vs = initialVariantState(variant);
+    setVariantState(vs);
+    variantStateRef.current = vs;
     setBot(config);
     setPlayerColor(pc);
     setFen(c.fen());
@@ -292,72 +364,176 @@ function PlayInner() {
     setRatingNote(null);
     setSavedId(null);
     setPendingPromo(null);
+    setDropPiece(null);
+    setBoardOrientation(null);
     endedRef.current = false;
+    whiteMsRef.current = tc.baseMs;
+    blackMsRef.current = tc.baseMs;
+    fenRef.current = c.fen();
+    phaseRef.current = "playing";
+    setGameWon(false);
+    setGameDraw(false);
+    setLastXp(null);
     setPhase("playing");
 
+    const vLabel = VARIANT_META[variant].label;
+    const unlimitedNote = tc.id === "unlimited" ? " · ∞ no clock" : "";
     if (mode === "pass") {
-      setStatus(
-        `Pass & Play${variant === "chess960" ? " · Chess960" : ""} — White to move.`,
-      );
+      setStatus(`Pass & Play · ${vLabel}${unlimitedNote} — White to move.`);
     } else {
       setStatus(
         pc === "w"
-          ? `Your move${variant === "chess960" ? " (960)" : ""}.`
+          ? `Your move · ${vLabel}${unlimitedNote}.`
           : `${config.name} is thinking…`,
       );
     }
   };
+
+  useChessHotkeys({
+    enabled: phase === "playing" || phase === "ended",
+    onFlip: () =>
+      setBoardOrientation((o) => {
+        const cur =
+          o ??
+          (mode === "pass"
+            ? game.turn() === "w"
+              ? "white"
+              : "black"
+            : playerColor === "w"
+              ? "white"
+              : "black");
+        return cur === "white" ? "black" : "white";
+      }),
+    onEscape: () => setDropPiece(null),
+  });
 
   const commitMove = (
     from: string,
     to: string,
     promotion?: "q" | "r" | "b" | "n",
   ) => {
-    if (phase !== "playing") return false;
-    const c = new Chess(fen);
-    if (mode !== "pass" && c.turn() !== playerColor) return false;
+    if (phase !== "playing" || endedRef.current || phaseRef.current !== "playing") {
+      return false;
+    }
     try {
-      const moved = c.move({
-        from,
-        to,
-        promotion: promotion ?? "q",
-      });
-      if (!moved) return false;
-      setFen(c.fen());
+      const turn = new Chess(fen).turn();
+      if (mode !== "pass" && turn !== playerColor) return false;
+    } catch {
+      return false;
+    }
+
+    // Crazyhouse drop: from empty means pocket drop when dropPiece selected
+    if (variant === "crazyhouse" && dropPiece && (!from || from === to)) {
+      const drop = dropVariantPiece(fen, dropPiece, to, variantStateRef.current);
+      if (!drop.ok) {
+        playSound("error", settings.sound);
+        return false;
+      }
+      setDropPiece(null);
+      fenRef.current = drop.fen;
+      setFen(drop.fen);
+      setVariantState(drop.state);
+      variantStateRef.current = drop.state;
       setHistory((h) => {
-        const nh = [...h, moved.san];
+        const nh = [...h, drop.san];
         historyRef.current = nh;
         return nh;
       });
-      setLastMove({ from: moved.from, to: moved.to });
-      soundFromSan(moved.san, settings.sound);
-      if (c.turn() === "b") setWhiteMs((ms) => ms + tc.incrementMs);
-      else setBlackMs((ms) => ms + tc.incrementMs);
-
-      if (checkTerminal(c)) return true;
-
-      if (mode === "pass") {
-        setStatus(`${c.turn() === "w" ? "White" : "Black"} to move.`);
-      } else {
-        setStatus(`${bot.name} is thinking…`);
+      setLastMove(null);
+      if (drop.ended) {
+        endGame(drop.ended, drop.result);
+        return true;
       }
+      try {
+        if (checkTerminal(new Chess(drop.fen))) return true;
+      } catch {
+        /* */
+      }
+      if (mode === "pass") {
+        setStatus(`${new Chess(drop.fen).turn() === "w" ? "White" : "Black"} to move. ${variantStatusLine(drop.state)}`);
+      } else setStatus(`${bot.name} is thinking…`);
       return true;
-    } catch {
+    }
+
+    const played = playVariantMove(
+      fen,
+      { from, to, promotion: promotion ?? "q" },
+      variantStateRef.current,
+    );
+    if (!played.ok) {
       playSound("error", settings.sound);
       return false;
     }
+
+    fenRef.current = played.fen;
+    setFen(played.fen);
+    setVariantState(played.state);
+    variantStateRef.current = played.state;
+    setHistory((h) => {
+      const nh = [...h, played.san];
+      historyRef.current = nh;
+      return nh;
+    });
+    setLastMove({ from: played.from, to: played.to });
+    soundFromSan(played.san, settings.sound);
+    if (tc.id !== "unlimited") {
+      try {
+        // increment goes to the side that just moved
+        if (played.san && new Chess(fen).turn() === "w") {
+          whiteMsRef.current += tc.incrementMs;
+          setWhiteMs(whiteMsRef.current);
+        } else {
+          blackMsRef.current += tc.incrementMs;
+          setBlackMs(blackMsRef.current);
+        }
+      } catch {
+        /* */
+      }
+    }
+
+    if (played.ended) {
+      endGame(played.ended, played.result);
+      return true;
+    }
+
+    // Standard checkmate/draw if variant didn't flag ended
+    try {
+      const after = new Chess(played.fen);
+      if (checkTerminal(after)) return true;
+      // continue if check — status below
+    } catch {
+      /* */
+    }
+
+    if (mode === "pass") {
+      try {
+        const t = new Chess(played.fen).turn();
+        const check = new Chess(played.fen).inCheck() ? " · Check!" : "";
+        setStatus(
+          `${t === "w" ? "White" : "Black"} to move${check}. ${variantStatusLine(played.state)}`,
+        );
+      } catch {
+        setStatus("Move played.");
+      }
+    } else {
+      setStatus(`${bot.name} is thinking…`);
+    }
+    return true;
   };
 
-  // Clock — only depends on phase so ticks never cancel the bot timer
+  // Clock — never call endGame inside setState updaters (React crash + frozen board)
   useEffect(() => {
     if (phase !== "playing") {
       if (tickRef.current) window.clearInterval(tickRef.current);
       tickRef.current = null;
       return;
     }
+    // Unlimited mode: no ticking flag
+    if (tc.id === "unlimited") return;
+
     if (tickRef.current) window.clearInterval(tickRef.current);
     tickRef.current = window.setInterval(() => {
-      if (phaseRef.current !== "playing") return;
+      if (phaseRef.current !== "playing" || endedRef.current) return;
       let turn: "w" | "b" = "w";
       try {
         turn = new Chess(fenRef.current).turn();
@@ -365,32 +541,30 @@ function PlayInner() {
         return;
       }
       if (turn === "w") {
-        setWhiteMs((ms) => {
-          if (ms <= 100) {
-            endGame("Black wins on time.");
-            return 0;
-          }
-          return ms - 100;
-        });
+        const next = whiteMsRef.current - 100;
+        whiteMsRef.current = Math.max(0, next);
+        setWhiteMs(whiteMsRef.current);
+        if (next <= 0) {
+          endGame("Black wins on time — White's clock ran out.", "0-1");
+        }
       } else {
-        setBlackMs((ms) => {
-          if (ms <= 100) {
-            endGame("White wins on time.");
-            return 0;
-          }
-          return ms - 100;
-        });
+        const next = blackMsRef.current - 100;
+        blackMsRef.current = Math.max(0, next);
+        setBlackMs(blackMsRef.current);
+        if (next <= 0) {
+          endGame("White wins on time — Black's clock ran out.", "1-0");
+        }
       }
     }, 100);
     return () => {
       if (tickRef.current) window.clearInterval(tickRef.current);
       tickRef.current = null;
     };
-  }, [phase, endGame]);
+  }, [phase, endGame, tc.id]);
 
   // Bot move — must NOT depend on clock ms (that was canceling replies every 100ms)
   useEffect(() => {
-    if (phase !== "playing" || mode === "pass") return;
+    if (phase !== "playing" || mode === "pass" || endedRef.current) return;
 
     let pos: Chess;
     try {
@@ -398,63 +572,133 @@ function PlayInner() {
     } catch {
       return;
     }
-    if (pos.isGameOver()) return;
+    if (pos.isGameOver()) {
+      checkTerminal(pos);
+      return;
+    }
     if (pos.turn() === playerColor) return;
 
     let cancelled = false;
     const botTurn = pos.turn();
-    const timeLeft = botTurn === "w" ? whiteMsRef.current : blackMsRef.current;
-    const delay = Math.min(1200, Math.max(280, botDelayMs(bot, timeLeft)));
+    const timeLeft =
+      tc.id === "unlimited"
+        ? 999_999
+        : botTurn === "w"
+          ? whiteMsRef.current
+          : blackMsRef.current;
+    const delay = Math.min(900, Math.max(220, botDelayMs(bot, timeLeft)));
 
     const t = window.setTimeout(() => {
-      if (cancelled || phaseRef.current !== "playing") return;
+      if (cancelled || phaseRef.current !== "playing" || endedRef.current) return;
 
-      // Re-validate position still needs a bot move
       let current: Chess;
       try {
         current = new Chess(fenRef.current);
       } catch {
         return;
       }
-      if (current.isGameOver() || current.turn() === playerColor) return;
+      if (current.isGameOver()) {
+        checkTerminal(current);
+        return;
+      }
+      if (current.turn() === playerColor) return;
 
       const currentFen = current.fen();
-      // pickBotMove already uses tournament book + deep engine by rating
-      let move = pickBotMove(currentFen, {
-        ...bot,
-        useDeepEngine: useEngineBot || bot.useDeepEngine || bot.rating >= 1200,
-      });
-      if (!move && useEngineBot) {
+      const sans = historyRef.current.slice();
+      let move: { from: string; to: string; promotion?: string; san?: string } | null =
+        null;
+      try {
+        move = pickBotMove(
+          currentFen,
+          {
+            ...bot,
+            // Cap depth so twin/bot never freezes the tab mid-game
+            useDeepEngine: useEngineBot && bot.rating >= 2000,
+            rating: Math.min(bot.rating, useEngineBot ? 2000 : 1600),
+          },
+          sans,
+        );
+      } catch {
+        move = null;
+      }
+      if (!move) {
         try {
-          move = engineMove(currentFen, bot.rating >= 2000 ? 4 : bot.rating >= 1400 ? 3 : 2);
+          move = engineMove(currentFen, 2);
         } catch {
-          /* ignore */
+          move = null;
         }
       }
-      if (!move || cancelled) return;
+      if (!move) {
+        const legal = current.moves({ verbose: true });
+        if (!legal.length) {
+          checkTerminal(current);
+          return;
+        }
+        move = legal[Math.floor(Math.random() * legal.length)];
+      }
+      if (cancelled || !move || endedRef.current) return;
 
-      const next = new Chess(currentFen);
-      try {
-        next.move(move);
-      } catch {
-        // fallback any legal move
-        const legal = next.moves({ verbose: true });
-        if (!legal.length) return;
-        next.move(legal[0]);
-        move = legal[0];
+      let played = playVariantMove(
+        currentFen,
+        {
+          from: move.from,
+          to: move.to,
+          promotion: move.promotion,
+        },
+        variantStateRef.current,
+      );
+      if (!played.ok) {
+        const legal = new Chess(currentFen).moves({ verbose: true });
+        if (!legal.length) {
+          checkTerminal(new Chess(currentFen));
+          return;
+        }
+        played = playVariantMove(
+          currentFen,
+          {
+            from: legal[0].from,
+            to: legal[0].to,
+            promotion: legal[0].promotion,
+          },
+          variantStateRef.current,
+        );
+        if (!played.ok) return;
       }
 
-      setFen(next.fen());
+      if (cancelled || endedRef.current) return;
+
+      fenRef.current = played.fen;
+      setFen(played.fen);
+      setVariantState(played.state);
+      variantStateRef.current = played.state;
       setHistory((h) => {
-        const nh = [...h, move!.san];
+        const nh = [...h, played.san];
         historyRef.current = nh;
         return nh;
       });
-      setLastMove({ from: move.from, to: move.to });
-      soundFromSan(move.san, settings.sound);
-      if (botTurn === "w") setWhiteMs((ms) => ms + tc.incrementMs);
-      else setBlackMs((ms) => ms + tc.incrementMs);
-      if (!checkTerminal(next)) setStatus("Your move.");
+      setLastMove({ from: played.from, to: played.to });
+      soundFromSan(played.san, settings.sound);
+      if (tc.id !== "unlimited") {
+        if (botTurn === "w") {
+          whiteMsRef.current += tc.incrementMs;
+          setWhiteMs(whiteMsRef.current);
+        } else {
+          blackMsRef.current += tc.incrementMs;
+          setBlackMs(blackMsRef.current);
+        }
+      }
+      if (played.ended) {
+        endGame(played.ended, played.result);
+        return;
+      }
+      try {
+        const after = new Chess(played.fen);
+        if (checkTerminal(after)) return;
+        const check = after.inCheck() ? " · Check!" : "";
+        setStatus(`Your move${check}. ${variantStatusLine(played.state)}`);
+      } catch {
+        setStatus(`Your move. ${variantStatusLine(played.state)}`);
+      }
     }, delay);
 
     return () => {
@@ -468,13 +712,15 @@ function PlayInner() {
     playerColor,
     bot,
     tc.incrementMs,
+    tc.id,
+    endGame,
     checkTerminal,
     useEngineBot,
     settings.sound,
   ]);
 
   const onMove = (m: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
-    if (phase !== "playing") return false;
+    if (phase !== "playing" || endedRef.current) return false;
     const c = new Chess(fen);
     if (mode !== "pass" && c.turn() !== playerColor) return false;
     const piece = c.get(m.from as import("chess.js").Square);
@@ -614,34 +860,41 @@ function PlayInner() {
                 ))}
               </div>
               <p className="text-xs text-[var(--text-dim)] mt-2">
-                Your {categoryFromTimeControl(timeId)} rating:{" "}
-                <span className="font-mono text-amber-400">{myRating}</span>
-                {" · "}
-                <Link href="/leaderboard" className="text-amber-400 hover:underline">
-                  Ladder
-                </Link>
+                {timeId === "unlimited" ? (
+                  <>
+                    ∞ Unlimited — no clock flag, play at your pace. Free forever.
+                  </>
+                ) : (
+                  <>
+                    Your {categoryFromTimeControl(timeId)} rating:{" "}
+                    <span className="font-mono text-amber-400">{myRating}</span>
+                    {" · "}
+                    <Link href="/leaderboard" className="text-amber-400 hover:underline">
+                      Ladder
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
 
             <div>
               <div className="section-title mb-2">Variant</div>
               <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    ["standard", "Standard"],
-                    ["chess960", "Chess960"],
-                  ] as const
-                ).map(([id, label]) => (
+                {(Object.keys(VARIANT_META) as GameVariant[]).map((id) => (
                   <button
                     key={id}
                     type="button"
+                    title={VARIANT_META[id].blurb}
                     className={cn("chip", variant === id && "chip-active")}
                     onClick={() => setVariant(id)}
                   >
-                    {label}
+                    {VARIANT_META[id].label}
                   </button>
                 ))}
               </div>
+              <p className="text-[11px] text-[var(--text-dim)] mt-2">
+                {VARIANT_META[variant].blurb}
+              </p>
             </div>
 
             {mode !== "pass" && (
@@ -777,24 +1030,46 @@ function PlayInner() {
                     ms={topColor === "w" ? whiteMs : blackMs}
                     active={phase === "playing" && game.turn() === topColor}
                     you={mode !== "pass" && topColor === playerColor}
+                    unlimited={tc.id === "unlimited"}
                   />
                   <ChessBoard
                     fen={fen}
                     orientation={orientation}
-                    interactive={phase === "playing"}
+                    interactive={phase === "playing" && !endedRef.current}
                     lastMove={settings.highlightLastMove ? lastMove : null}
                     onMove={onMove}
+                    onSquareClick={
+                      dropPiece
+                        ? (sq) => {
+                            commitMove("", sq);
+                            return true;
+                          }
+                        : undefined
+                    }
                     boardThemeId={settings.boardTheme}
-                    showLegalMoves={settings.showLegalMoves}
+                    showLegalMoves={settings.showLegalMoves && !dropPiece}
                     showCoordinates={settings.coord}
+                    // Pass & play + always allow the side-to-move on the board
                     allowBothSides={mode === "pass"}
                   />
+                  {phase === "playing" && (
+                    <p className="text-center text-xs text-[var(--text-muted)]">
+                      {mode === "pass"
+                        ? "Pass & play — either side moves when it is their turn."
+                        : game.turn() === playerColor
+                          ? "Your turn — drag or click a piece."
+                          : `${bot.name} is thinking…`}
+                      {game.inCheck() ? " · Check!" : ""}
+                      {tc.id === "unlimited" ? " · ∞ Unlimited" : ""}
+                    </p>
+                  )}
                   <ClockRow
                     name={labelFor(botColor)}
                     rating={ratingFor(botColor)}
                     ms={botColor === "w" ? whiteMs : blackMs}
                     active={phase === "playing" && game.turn() === botColor}
                     you={mode !== "pass" && botColor === playerColor}
+                    unlimited={tc.id === "unlimited"}
                   />
                 </>
               );
@@ -802,6 +1077,66 @@ function PlayInner() {
           </div>
 
           <div className="panel p-4 space-y-4">
+            {variant === "crazyhouse" && phase === "playing" && (
+              <div className="space-y-2">
+                <div className="section-title">Pocket (drops)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pocketList(
+                    variantState.pocket[
+                      mode === "pass" ? game.turn() : playerColor
+                    ],
+                  ).map(({ type, n }) => (
+                    <button
+                      key={type}
+                      type="button"
+                      className={cn(
+                        "flex items-center gap-1 rounded-lg border px-2 py-1",
+                        dropPiece === type
+                          ? "border-emerald-400 bg-emerald-500/15"
+                          : "border-white/10",
+                      )}
+                      onClick={() => setDropPiece((d) => (d === type ? null : type))}
+                    >
+                      <ChessPiece
+                        type={type}
+                        color={mode === "pass" ? game.turn() : playerColor}
+                        className="!w-7 !h-7"
+                      />
+                      <span className="font-mono text-xs">×{n}</span>
+                    </button>
+                  ))}
+                  {pocketList(
+                    variantState.pocket[
+                      mode === "pass" ? game.turn() : playerColor
+                    ],
+                  ).length === 0 && (
+                    <span className="text-xs text-[var(--text-dim)]">Empty — capture pieces</span>
+                  )}
+                </div>
+                {dropPiece && (
+                  <p className="text-[11px] text-amber-300">
+                    Selected {dropPiece.toUpperCase()} — click an empty square to drop (Esc cancel)
+                  </p>
+                )}
+              </div>
+            )}
+            <p className="text-[10px] text-[var(--text-dim)]">
+              {variantStatusLine(variantState)}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost !text-xs flex-1"
+                onClick={() =>
+                  setBoardOrientation((o) => {
+                    const cur = o ?? (playerColor === "w" ? "white" : "black");
+                    return cur === "white" ? "black" : "white";
+                  })
+                }
+              >
+                Flip board (F)
+              </button>
+            </div>
             <div>
               <div className="section-title">Moves</div>
               <div className="mt-2 max-h-64 overflow-y-auto font-mono text-sm space-y-1">
@@ -820,34 +1155,79 @@ function PlayInner() {
 
             {phase === "ended" && (
               <div className="space-y-3">
+                <div
+                  className={cn(
+                    "rounded-xl border p-4 space-y-1",
+                    gameWon && "border-emerald-500/40 bg-emerald-500/10",
+                    gameDraw && "border-white/15 bg-white/5",
+                    !gameWon && !gameDraw && "border-rose-500/35 bg-rose-500/10",
+                  )}
+                >
+                  <div className="text-lg font-semibold">
+                    {gameWon
+                      ? "You win!"
+                      : gameDraw
+                        ? "Draw"
+                        : mode === "pass"
+                          ? "Game over"
+                          : "You lost"}
+                  </div>
+                  <p className="text-sm text-white">{status}</p>
+                  <p className="text-xs font-mono text-amber-200/90">
+                    Result:{" "}
+                    {gameDraw
+                      ? "½–½"
+                      : status.toLowerCase().includes("white wins")
+                        ? "1–0"
+                        : status.toLowerCase().includes("black wins")
+                          ? "0–1"
+                          : gameWon
+                            ? playerColor === "w"
+                              ? "1–0"
+                              : "0–1"
+                            : playerColor === "w"
+                              ? "0–1"
+                              : "1–0"}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-dim)]">
+                    Free forever · no daily game cap · play again unlimited.
+                  </p>
+                </div>
                 <PostGameEmotion
                   won={gameWon}
                   draw={gameDraw}
                   xpGain={lastXp ?? undefined}
                   streak={loadEngagement().streak}
-                  reviewHref={savedId ? `/analyze?game=${savedId}` : "/analyze"}
+                  reviewHref={savedId ? `/review?game=${savedId}` : "/review"}
                 />
                 <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
-                  <p className="text-xs text-[var(--text-muted)]">{status}</p>
                   {reviewNote && <p className="text-xs text-amber-300/90">{reviewNote}</p>}
                   {ratingNote && (
                     <p className="text-xs text-amber-200/90 font-mono">Rating {ratingNote}</p>
                   )}
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <button type="button" className="btn btn-primary !py-2 !text-xs" onClick={startGame}>
-                      Rematch
+                    <button
+                      type="button"
+                      className="btn btn-primary !py-2 !text-xs"
+                      onClick={startGame}
+                    >
+                      Play again
                     </button>
                     {savedId && (
                       <Link
-                        href={`/analyze?game=${savedId}`}
+                        href={`/review?game=${savedId}`}
                         className="btn btn-secondary !py-2 !text-xs"
                       >
                         Full review
                       </Link>
                     )}
-                    <Link href="/tournaments" className="btn btn-ghost !py-2 !text-xs">
-                      Gauntlet
-                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-ghost !py-2 !text-xs"
+                      onClick={() => setPhase("lobby")}
+                    >
+                      Lobby
+                    </button>
                   </div>
                 </div>
               </div>
@@ -865,12 +1245,14 @@ function ClockRow({
   ms,
   active,
   you,
+  unlimited,
 }: {
   name: string;
   rating: number;
   ms: number;
   active: boolean;
   you?: boolean;
+  unlimited?: boolean;
 }) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(s / 60);
@@ -894,10 +1276,14 @@ function ClockRow({
       <div
         className={cn(
           "font-mono text-lg tabular-nums",
-          ms < 15000 ? "text-[var(--danger)]" : "text-white",
+          unlimited
+            ? "text-emerald-300"
+            : ms < 15000
+              ? "text-[var(--danger)]"
+              : "text-white",
         )}
       >
-        {m}:{r.toString().padStart(2, "0")}
+        {unlimited ? "∞" : `${m}:${r.toString().padStart(2, "0")}`}
       </div>
     </div>
   );

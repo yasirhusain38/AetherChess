@@ -1,5 +1,6 @@
 import { Chess, type Move } from "chess.js";
 import { depthForRating, engineMove } from "./engine";
+import { nnEvaluateFen, nnOrderMoves, styleEmbeddingFromPgnSans } from "@/lib/ml/nnEval";
 
 export type BotStyle =
   | "balanced"
@@ -66,9 +67,18 @@ const TOURNAMENT_BOOK: string[][] = [
   ["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "d4", "Nf6", "Nf3", "c6"],
 ];
 
-function bookMove(fen: string, extraLines: string[] = []): Move | null {
+/**
+ * Opening book. Pass SAN history when loading from FEN (chess.history() is empty
+ * on FEN-only positions — that was breaking book mid-game for twin/bot).
+ */
+function bookMove(
+  fen: string,
+  extraLines: string[] = [],
+  historySans: string[] = [],
+): Move | null {
   const chess = new Chess(fen);
-  const history = chess.history();
+  const history =
+    historySans.length > 0 ? historySans : chess.history();
   const lines = [
     ...TOURNAMENT_BOOK,
     ...extraLines.map((l) =>
@@ -163,25 +173,35 @@ function isSafeEnough(fen: string, move: Move, rating: number): boolean {
 
 /**
  * Main bot move picker — tournament openings + deep engine for high Elo.
+ * Pass historySans when position is loaded from FEN so opening book still works.
  */
-export function pickBotMove(fen: string, config: BotConfig): Move | null {
+export function pickBotMove(
+  fen: string,
+  config: BotConfig,
+  historySans: string[] = [],
+): Move | null {
   const chess = new Chess(fen);
   const moves = chess.moves({ verbose: true });
   if (!moves.length) return null;
 
+  const ply = historySans.length || chess.history().length;
+
   // 1) Opening book (classical / WC theory)
-  if (chess.history().length < 16) {
-    const book = bookMove(fen, config.repertoire);
+  if (ply < 16) {
+    const book = bookMove(fen, config.repertoire, historySans);
     if (book && isSafeEnough(fen, book, config.rating)) {
       // low-rated bots sometimes skip book
       if (config.rating >= 1000 || Math.random() > 0.35) return book;
     }
   }
 
-  // 2) Deep engine search depth by rating
-  const depth = config.useDeepEngine
-    ? Math.max(depthForRating(config.rating), 3)
-    : depthForRating(config.rating);
+  // 2) Engine search — cap depth hard so UI never freezes on twin/bot
+  const depth = Math.min(
+    3,
+    config.useDeepEngine
+      ? Math.max(depthForRating(config.rating), 2)
+      : depthForRating(Math.min(config.rating, 1600)),
+  );
 
   let best: Move | null = null;
   try {
@@ -190,14 +210,35 @@ export function pickBotMove(fen: string, config: BotConfig): Move | null {
     best = null;
   }
 
+  // 2b) Light style bias (no full NN per candidate — keeps UI smooth)
+  if (best && config.rating >= 1000 && moves.length > 2) {
+    try {
+      const ordered = nnOrderMoves(fen, moves).slice(0, 5);
+      for (const m of ordered) {
+        if (m.san === best.san) break;
+        if (!isSafeEnough(fen, m, config.rating)) continue;
+        const styleHit =
+          (config.aggression > 0.55 && (m.captured || m.san.includes("+"))) ||
+          (config.solidity > 0.55 && m.san.startsWith("O-O")) ||
+          (config.style === "aggressive" && m.san.includes("+"));
+        if (styleHit && (config.style === "aggressive" || config.style === "twin")) {
+          best = m;
+          break;
+        }
+      }
+    } catch {
+      /* keep engine best */
+    }
+  }
+
   // 3) Intentional errors only for weaker bots
   if (config.errorRate > 0 && Math.random() < config.errorRate) {
-    // pick 2nd–5th engine line-ish by random weaker legal move that isn't free hang for mid+
-    const shuffled = [...moves].sort(() => Math.random() - 0.5);
-    for (const m of shuffled.slice(0, 8)) {
+    const ordered = nnOrderMoves(fen, moves);
+    // pick lower-policy move for human-like mistakes
+    const weakPool = ordered.slice(Math.min(2, ordered.length - 1));
+    for (const m of weakPool) {
       if (m.san === best?.san) continue;
       if (config.rating >= 1600 && !isSafeEnough(fen, m, config.rating)) continue;
-      // weaker: allow more trash; stronger: only slight inaccuracies
       if (config.rating >= 2000 && Math.random() > 0.15) continue;
       return m;
     }
@@ -206,7 +247,13 @@ export function pickBotMove(fen: string, config: BotConfig): Move | null {
   if (best && isSafeEnough(fen, best, config.rating)) return best;
   if (best) return best;
 
-  // Fallback: capture > check > center
+  // Fallback: NN policy order
+  try {
+    const ordered = nnOrderMoves(fen, moves);
+    if (ordered[0]) return ordered[0];
+  } catch {
+    /* */
+  }
   const scored = moves.map((m) => {
     let s = Math.random() * 5;
     if (m.captured) s += PIECE_VALUE[m.captured];
@@ -217,6 +264,22 @@ export function pickBotMove(fen: string, config: BotConfig): Move | null {
   });
   scored.sort((a, b) => b.s - a.s);
   return scored[0].m;
+}
+
+/** Build twin bot with ML style embedding from sample SAN list */
+export function createTwinFromSans(name: string, sans: string[], rating = 1500): BotConfig {
+  const emb = styleEmbeddingFromPgnSans(sans);
+  return {
+    name: `Twin · ${name}`,
+    rating,
+    style: emb.aggression > 0.55 ? "aggressive" : emb.solidity > 0.55 ? "solid" : "twin",
+    errorRate: Math.max(0.05, 0.35 - rating / 5000),
+    aggression: emb.aggression,
+    solidity: emb.solidity,
+    repertoire: sans.slice(0, 12),
+    useDeepEngine: rating >= 1200,
+    blurb: `ML style: ${emb.label}`,
+  };
 }
 
 export function botDelayMs(config: BotConfig, timeLeftMs: number): number {
@@ -259,7 +322,7 @@ export const BOT_PRESETS: Record<string, BotConfig> = {
     aggression: 0.65,
     solidity: 0.45,
     useDeepEngine: true,
-    blurb: "Club tactics + book. (~1100–1300)",
+    blurb: "Club tactics + neural eval + book. (~1100–1300)",
   },
   aurora: {
     name: "Aurora",
@@ -304,16 +367,17 @@ export const BOT_PRESETS: Record<string, BotConfig> = {
 };
 
 export function createTwinBot(name: string, repertoire: string[], rating = 1600): BotConfig {
+  const emb = styleEmbeddingFromPgnSans(repertoire);
   return {
     name: `Twin · ${name}`,
     rating,
-    style: "twin",
+    style: emb.aggression > 0.55 ? "aggressive" : emb.solidity > 0.55 ? "solid" : "twin",
     errorRate: clampError(rating),
-    aggression: 0.55,
-    solidity: 0.55,
+    aggression: emb.aggression,
+    solidity: Math.max(0.35, emb.solidity),
     repertoire,
     useDeepEngine: rating >= 1200,
-    blurb: "Clones openings from scouted games + engine middlegame.",
+    blurb: `ML style DNA: ${emb.label}. Book from scout + neural middlegame.`,
   };
 }
 

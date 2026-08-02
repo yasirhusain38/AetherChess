@@ -33,6 +33,7 @@ import { OnboardingModal } from "@/components/growth/OnboardingModal";
 import { StreakWeek } from "@/components/growth/StreakWeek";
 import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
+import { unlockAudio } from "@/lib/chess/sound";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -54,14 +55,19 @@ const TOOLS = [
 ];
 
 const MORE_LINKS = [
-  { href: "/play/live", label: "Live", icon: Wifi },
+  { href: "/play/live", label: "Live play", icon: Wifi },
+  { href: "/watch/live", label: "Spectate", icon: Eye },
+  { href: "/profile", label: "Profile", icon: Medal },
+  { href: "/games", label: "Games", icon: BookOpen },
   { href: "/leaderboard", label: "Ladder", icon: Medal },
+  { href: "/arena", label: "Arenas", icon: Trophy },
+  { href: "/intelligence", label: "AI / ML", icon: Sparkles },
   { href: "/blog", label: "Blog", icon: Newspaper },
-  { href: "/tournaments", label: "Events", icon: Trophy },
+  { href: "/tournaments", label: "Gauntlet", icon: Trophy },
   { href: "/explore", label: "Explorer", icon: Compass },
   { href: "/studies", label: "Studies", icon: BookOpen },
   { href: "/clubs", label: "Clubs", icon: Users },
-  { href: "/watch", label: "Watch", icon: Eye },
+  { href: "/watch", label: "Featured", icon: Eye },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -85,6 +91,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     touchSession();
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
   }, []);
 
   useEffect(() => {

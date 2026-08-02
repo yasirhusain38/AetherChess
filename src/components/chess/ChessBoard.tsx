@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Chess, type Square as ChessSquare } from "chess.js";
 import { FILES, RANKS } from "@/lib/chess/constants";
 import { getBoardTheme } from "@/lib/chess/themes";
@@ -19,6 +19,8 @@ interface ChessBoardProps {
   interactive?: boolean;
   lastMove?: { from: string; to: string } | null;
   onMove?: (move: BoardMove) => boolean | void;
+  /** Extra click handler (e.g. Crazyhouse drops) — if returns true, skip default select */
+  onSquareClick?: (sq: string) => boolean | void;
   highlightSquares?: string[];
   className?: string;
   boardThemeId?: string;
@@ -27,17 +29,14 @@ interface ChessBoardProps {
   allowBothSides?: boolean;
 }
 
-export function ChessBoard(props: ChessBoardProps) {
-  // Remount selection state whenever the position changes
-  return <ChessBoardInner key={props.fen} {...props} />;
-}
-
-function ChessBoardInner({
+/** Memoized board — no remount on every FEN (was freezing play/review). */
+export const ChessBoard = memo(function ChessBoard({
   fen,
   orientation = "white",
   interactive = true,
   lastMove = null,
   onMove,
+  onSquareClick,
   highlightSquares = [],
   className,
   boardThemeId = "aether",
@@ -48,6 +47,13 @@ function ChessBoardInner({
   const [selected, setSelected] = useState<string | null>(null);
   const [legalTargets, setLegalTargets] = useState<string[]>([]);
   const [dragSq, setDragSq] = useState<string | null>(null);
+
+  // Clear selection when position changes externally (opponent move, seek)
+  useEffect(() => {
+    setSelected(null);
+    setLegalTargets([]);
+    setDragSq(null);
+  }, [fen]);
 
   const theme = getBoardTheme(boardThemeId);
 
@@ -123,6 +129,8 @@ function ChessBoardInner({
 
   const selectSquare = useCallback(
     (sq: string) => {
+      if (!interactive && !onSquareClick) return;
+      if (onSquareClick?.(sq)) return;
       if (!interactive) return;
       const piece = pieceMap.get(sq);
 
@@ -148,6 +156,7 @@ function ChessBoardInner({
     },
     [
       interactive,
+      onSquareClick,
       pieceMap,
       canControl,
       turn,
@@ -284,4 +293,4 @@ function ChessBoardInner({
       </div>
     </div>
   );
-}
+});

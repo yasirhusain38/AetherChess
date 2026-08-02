@@ -1,4 +1,5 @@
 import { Chess, type Move, type Square } from "chess.js";
+import { nnEvaluateFen, nnOrderMoves } from "@/lib/ml/nnEval";
 
 const PIECE_VALUE: Record<string, number> = {
   p: 100,
@@ -58,6 +59,7 @@ function evaluate(chess: Chess): number {
   if (chess.isCheckmate()) return chess.turn() === "w" ? -100000 : 100000;
   if (chess.isDraw()) return 0;
 
+  // Classical material + PST
   let score = 0;
   let wb = 0;
   let bb = 0;
@@ -79,6 +81,8 @@ function evaluate(chess: Chess): number {
   const mobility = chess.moves().length;
   score += turn === "w" ? mobility * 4 : -mobility * 4;
   if (chess.inCheck()) score += turn === "w" ? -60 : 60;
+  // Note: neural net is applied only at root (see analyzePosition / engineMove)
+  // so deep search stays smooth and never freezes the UI.
   return score;
 }
 
@@ -91,10 +95,22 @@ function orderMoves(moves: Move[]): Move[] {
       if (m.promotion) s += 850;
       if (m.san.includes("+")) s += 55;
       if (m.flags.includes("k") || m.flags.includes("q")) s += 45;
+      // light center bias
+      if (["e4", "d4", "e5", "d5", "c4", "f4", "c5", "f5"].includes(m.to)) s += 12;
       return s;
     };
     return score(b) - score(a);
   });
+}
+
+/** Root-only: neural policy + classical MVV — never inside deep recursion */
+function orderMovesRoot(fen: string, moves: Move[]): Move[] {
+  if (moves.length <= 1) return moves;
+  try {
+    return nnOrderMoves(fen, moves);
+  } catch {
+    return orderMoves(moves);
+  }
 }
 
 function quiesce(chess: Chess, alpha: number, beta: number, qDepth: number): number {
@@ -158,7 +174,7 @@ export interface EngineResult {
 export function analyzePosition(fen: string, depth = 3, multiPv = 3): EngineResult {
   const chess = new Chess(fen);
   const turn = chess.turn();
-  const moves = orderMoves(chess.moves({ verbose: true }));
+  const moves = orderMovesRoot(fen, chess.moves({ verbose: true }));
   if (!moves.length) {
     return { bestMove: null, scoreCp: evaluate(chess), depth, lines: [], nodes: 0 };
   }
@@ -166,11 +182,21 @@ export function analyzePosition(fen: string, depth = 3, multiPv = 3): EngineResu
   const rootDepth = Math.max(1, Math.min(4, depth));
   const scored: { move: Move; scoreWhite: number; pv: string[] }[] = [];
 
+  // Root blend: classical leaf scores + neural position score for ranking
+  let rootNn = 0;
+  try {
+    rootNn = nnEvaluateFen(fen);
+  } catch {
+    rootNn = 0;
+  }
+
   let alpha = -Infinity;
   for (const m of moves) {
     chess.move(m);
     const scoreSTM = -negamax(chess, rootDepth - 1, -Infinity, Infinity, 1);
-    const whiteScore = turn === "w" ? scoreSTM : -scoreSTM;
+    let whiteScore = turn === "w" ? scoreSTM : -scoreSTM;
+    // small NN bias only at root ranking (cheap, once per candidate)
+    whiteScore = Math.round(whiteScore * 0.9 + rootNn * 0.1);
     const pv = [m.san];
     const reply = orderMoves(chess.moves({ verbose: true }))[0];
     if (reply) pv.push(reply.san);
@@ -205,7 +231,7 @@ export function formatEval(cp: number): string {
 export function engineMove(fen: string, depth = 2): Move | null {
   const chess = new Chess(fen);
   const rootDepth = Math.max(1, Math.min(4, depth));
-  const moves = orderMoves(chess.moves({ verbose: true }));
+  const moves = orderMovesRoot(fen, chess.moves({ verbose: true }));
   if (!moves.length) return null;
 
   let best: Move | null = null;

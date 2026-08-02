@@ -56,6 +56,46 @@ export const BOARD_THEMES: BoardTheme[] = [
     hlFrom: "rgba(255, 220, 180, 0.5)",
     hlTo: "rgba(255, 160, 120, 0.35)",
   },
+  {
+    id: "lichess-brown",
+    name: "Lichess Brown",
+    light: "#f0d9b5",
+    dark: "#b58863",
+    hlFrom: "rgba(20, 85, 30, 0.5)",
+    hlTo: "rgba(20, 85, 30, 0.35)",
+  },
+  {
+    id: "lichess-blue",
+    name: "Ocean Blue",
+    light: "#dee3e6",
+    dark: "#8ca2ad",
+    hlFrom: "rgba(100, 160, 220, 0.45)",
+    hlTo: "rgba(80, 140, 200, 0.3)",
+  },
+  {
+    id: "purple",
+    name: "Royal Purple",
+    light: "#e8e0f0",
+    dark: "#6b5b95",
+    hlFrom: "rgba(200, 160, 255, 0.4)",
+    hlTo: "rgba(160, 120, 220, 0.3)",
+  },
+  {
+    id: "slate",
+    name: "Modern Slate",
+    light: "#e2e8f0",
+    dark: "#475569",
+    hlFrom: "rgba(148, 163, 184, 0.5)",
+    hlTo: "rgba(100, 116, 139, 0.35)",
+  },
+  {
+    id: "newspaper",
+    name: "Newspaper",
+    light: "#ffffff",
+    dark: "#8b8b8b",
+    hlFrom: "rgba(0, 0, 0, 0.15)",
+    hlTo: "rgba(0, 0, 0, 0.1)",
+  },
 ];
 
 export function getBoardTheme(id: string) {

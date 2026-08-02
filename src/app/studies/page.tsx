@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Chess } from "chess.js";
-import { BookOpen, Plus, Save, Trash2 } from "lucide-react";
+import { BookOpen, Plus, Save, Share2, Trash2 } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { useSettings } from "@/lib/hooks/useSettings";
 import {
@@ -123,6 +123,8 @@ function ChapterEditor({
   const [notes, setNotes] = useState(chapter.notes);
   const [pgn, setPgn] = useState(chapter.pgn);
   const [moveCursor, setMoveCursor] = useState(9999);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const sans = useMemo(() => {
     const c = new Chess();
@@ -185,6 +187,34 @@ function ChapterEditor({
     );
     const next = saveStudy({ ...active, chapters });
     onStudiesChange(listStudies(), next.id);
+  };
+
+  const sharePublic = async () => {
+    setSharing(true);
+    setShareMsg(null);
+    try {
+      persistChapter();
+      const r = await fetch("/api/share/study", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: active.title,
+          description: active.description,
+          pgn,
+          notes,
+          author: "Aether student",
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Share failed");
+      const url = `${window.location.origin}${d.url}`;
+      await navigator.clipboard.writeText(url);
+      setShareMsg("Link copied — " + d.url);
+    } catch (e) {
+      setShareMsg(e instanceof Error ? e.message : "Share failed");
+    } finally {
+      setSharing(false);
+    }
   };
 
   const onBoardMove = (m: { from: string; to: string; promotion?: "q" | "r" | "b" | "n" }) => {
@@ -314,6 +344,15 @@ function ChapterEditor({
           />
         </div>
         <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn btn-secondary flex-1"
+            disabled={sharing}
+            onClick={() => void sharePublic()}
+          >
+            <Share2 size={16} />
+            {sharing ? "…" : "Share link"}
+          </button>
           <button type="button" className="btn btn-primary flex-1" onClick={persistChapter}>
             <Save size={16} />
             Save
@@ -332,6 +371,7 @@ function ChapterEditor({
             </button>
           )}
         </div>
+        {shareMsg && <p className="text-xs text-amber-300">{shareMsg}</p>}
       </div>
     </>
   );

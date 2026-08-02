@@ -204,9 +204,17 @@ export default function LeaderboardPage() {
         </div>
       </div>
 
-      <Link href="/play/live" className="btn btn-primary">
-        Challenge someone live
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/play/live" className="btn btn-primary">
+          Live matchmaking
+        </Link>
+        <Link href="/play/live" className="btn btn-secondary">
+          Create challenge link
+        </Link>
+        <Link href="/profile" className="btn btn-ghost">
+          Your profile
+        </Link>
+      </div>
     </div>
   );
 }

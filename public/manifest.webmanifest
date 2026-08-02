@@ -1,13 +1,28 @@
 {
   "name": "Aether Chess",
   "short_name": "Aether",
-  "description": "Play free. Scout deeper. The free-first chess OS.",
+  "description": "Free chess: play, review, scout, train, live multiplayer.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0b0d12",
-  "theme_color": "#0b0d12",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
   "lang": "en",
+  "categories": ["games", "education"],
   "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
     {
       "src": "/favicon.ico",
       "sizes": "48x48",

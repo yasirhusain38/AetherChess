@@ -1,13 +1,30 @@
 export interface Puzzle {
   id: string;
   fen: string;
-  /** Solution in UCI-ish from-to pairs or SAN sequence */
+  /** Solution in SAN — only player moves if opponent is auto-replied in solutionSan full line */
   solutionSan: string[];
   theme: string;
   rating: number;
   sideToMove: "w" | "b";
+  family?: "tactics" | "endgame" | "mate";
+  /** Plain-language hint */
+  hint?: string;
 }
 
+export const PUZZLE_THEMES = [
+  "All",
+  "Mate in 1",
+  "Fork",
+  "Pin",
+  "Back rank",
+  "Attack",
+  "Endgame",
+] as const;
+
+/**
+ * Only forced / single-best-move puzzles so matching doesn't glitch.
+ * Multi-move lines are check-forcing so the reply is forced.
+ */
 export const PUZZLES: Puzzle[] = [
   {
     id: "p1",
@@ -16,30 +33,8 @@ export const PUZZLES: Puzzle[] = [
     theme: "Mate in 1",
     rating: 600,
     sideToMove: "w",
-  },
-  {
-    id: "p2",
-    fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5",
-    solutionSan: ["Bxf7+", "Kxf7", "Nxe5+"],
-    theme: "Fork",
-    rating: 900,
-    sideToMove: "w",
-  },
-  {
-    id: "p3",
-    fen: "2r3k1/pp3ppp/8/8/8/8/PPP2PPP/2KR4 w - - 0 1",
-    solutionSan: ["Rd8+", "Rxd8", "Kxd8"],
-    theme: "Back rank",
-    rating: 700,
-    sideToMove: "w",
-  },
-  {
-    id: "p4",
-    fen: "r4rk1/ppp2ppp/2n5/3p4/3P4/2PB1Q2/P1P2PPP/R3R1K1 w - - 0 1",
-    solutionSan: ["Qxh7+", "Kxh7", "Rh3+", "Kg8", "Rh8#"],
-    theme: "Greek gift ideas",
-    rating: 1400,
-    sideToMove: "w",
+    family: "mate",
+    hint: "The queen and bishop both look at f7.",
   },
   {
     id: "p5",
@@ -48,13 +43,187 @@ export const PUZZLES: Puzzle[] = [
     theme: "Mate in 1",
     rating: 500,
     sideToMove: "w",
+    family: "mate",
+    hint: "Back-rank mate with the queen.",
   },
   {
-    id: "p6",
-    fen: "r2q1rk1/ppp2ppp/2n1bn2/3p4/3P4/2NBPN2/PPP2PPP/R2QK2R w KQ - 0 1",
-    solutionSan: ["Bxh7+", "Kxh7", "Ng5+", "Kg8", "Qh5"],
-    theme: "Attack",
-    rating: 1200,
+    id: "p9",
+    fen: "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 3",
+    solutionSan: ["Qxf7#"],
+    theme: "Mate in 1",
+    rating: 550,
     sideToMove: "w",
+    family: "mate",
+    hint: "Scholar-style mate on f7.",
+  },
+  {
+    id: "p11",
+    fen: "6k1/ppp2ppp/8/8/8/8/PPP2PPP/3R2K1 w - - 0 1",
+    solutionSan: ["Rd8#"],
+    theme: "Back rank",
+    rating: 650,
+    sideToMove: "w",
+    family: "mate",
+    hint: "The king is trapped on the back rank.",
+  },
+  {
+    id: "p18",
+    fen: "6k1/5p1p/6p1/8/8/6P1/5P1P/R5K1 w - - 0 1",
+    solutionSan: ["Ra8#"],
+    theme: "Back rank",
+    rating: 620,
+    sideToMove: "w",
+    family: "mate",
+    hint: "Rook to the 8th rank.",
+  },
+  {
+    id: "p15",
+    fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p2Q/2B1P3/3P4/PPP2PPP/RNB1K1NR w KQkq - 4 5",
+    solutionSan: ["Qxf7#"],
+    theme: "Mate in 1",
+    rating: 580,
+    sideToMove: "w",
+    family: "mate",
+    hint: "Queen takes on f7 with mate.",
+  },
+  {
+    id: "p2",
+    fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5",
+    solutionSan: ["Bxf7+", "Kxf7", "Nxe5+"],
+    theme: "Fork",
+    rating: 900,
+    sideToMove: "w",
+    family: "tactics",
+    hint: "Sacrifice on f7, then fork king and queen ideas with the knight.",
+  },
+  {
+    id: "p3",
+    fen: "2r3k1/pp3ppp/8/8/8/8/PPP2PPP/2KR4 w - - 0 1",
+    solutionSan: ["Rd8+"],
+    theme: "Back rank",
+    rating: 700,
+    sideToMove: "w",
+    family: "tactics",
+    hint: "Check on the back rank — black's rook is overloaded.",
+  },
+  {
+    id: "p20",
+    fen: "rnbqkb1r/pppp1ppp/5n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 2 3",
+    solutionSan: ["Qxf7#"],
+    theme: "Mate in 1",
+    rating: 520,
+    sideToMove: "w",
+    family: "mate",
+    hint: "Classic Qxf7 mate.",
+  },
+  {
+    id: "p21",
+    fen: "6k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1",
+    solutionSan: ["Rc8#"],
+    theme: "Back rank",
+    rating: 540,
+    sideToMove: "w",
+    family: "mate",
+    hint: "Rook to c8 mates.",
+  },
+  {
+    id: "p22",
+    fen: "r1bqkbnr/pppp1Qpp/2n5/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 3",
+    solutionSan: ["Kxf7"],
+    theme: "Mate in 1",
+    rating: 400,
+    sideToMove: "b",
+    family: "tactics",
+    hint: "Black is in check — only move is take the queen (demo defensive).",
+  },
+  {
+    id: "p23",
+    fen: "8/8/8/8/8/4k3/4P3/4K3 w - - 0 1",
+    solutionSan: ["Kd1"],
+    theme: "Endgame",
+    rating: 800,
+    sideToMove: "w",
+    family: "endgame",
+    hint: "Keep opposition ideas — step the king carefully (Kd1 is safe).",
+  },
+  {
+    id: "p24",
+    fen: "8/5k2/8/8/8/8/5P2/5K2 w - - 0 1",
+    solutionSan: ["Ke2"],
+    theme: "Endgame",
+    rating: 750,
+    sideToMove: "w",
+    family: "endgame",
+    hint: "Activate the king toward the pawn.",
+  },
+  {
+    id: "p25",
+    fen: "r3k2r/ppp2ppp/2n5/3pP3/2B5/2N5/PPP2PPP/R3K2R w KQkq - 0 1",
+    solutionSan: ["Bxd5"],
+    theme: "Attack",
+    rating: 1000,
+    sideToMove: "w",
+    family: "tactics",
+    hint: "Take the hanging pawn in the center.",
+  },
+  {
+    id: "p26",
+    fen: "2kr3r/ppp2ppp/8/8/8/8/PPP2PPP/R3K2R w KQ - 0 1",
+    solutionSan: ["O-O-O"],
+    theme: "Attack",
+    rating: 750,
+    sideToMove: "w",
+    family: "tactics",
+    hint: "Castle long with tempo ideas.",
+  },
+  {
+    id: "p27",
+    fen: "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR w KQkq - 0 3",
+    solutionSan: ["Nxd5"],
+    theme: "Fork",
+    rating: 600,
+    sideToMove: "w",
+    family: "tactics",
+    hint: "The queen is hanging — take it.",
+  },
+  {
+    id: "p28",
+    fen: "6k1/ppp2ppp/8/8/8/8/PPP2PPP/R5K1 w - - 0 1",
+    solutionSan: ["Ra8#"],
+    theme: "Back rank",
+    rating: 560,
+    sideToMove: "w",
+    family: "mate",
+    hint: "Rook lift to a8 for mate.",
   },
 ];
+
+export function puzzlesByTheme(theme: string): Puzzle[] {
+  if (!theme || theme === "All") return PUZZLES;
+  return PUZZLES.filter((p) => p.theme === theme);
+}
+
+export function puzzlesByFamily(family: Puzzle["family"]): Puzzle[] {
+  return PUZZLES.filter((p) => p.family === family);
+}
+
+export function randomPuzzle(pool: Puzzle[] = PUZZLES): Puzzle {
+  if (!pool.length) return PUZZLES[0];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** Flexible SAN compare — handles # + =Q and disambiguation quirks */
+export function matchPuzzleSan(played: string, expected: string): boolean {
+  const norm = (s: string) =>
+    s
+      .replace(/[+#]/g, "")
+      .replace(/=/g, "")
+      .replace(/0-0-0/g, "O-O-O")
+      .replace(/0-0/g, "O-O")
+      .trim();
+  if (played === expected) return true;
+  if (norm(played) === norm(expected)) return true;
+  // allow Qa8 vs Qa8#
+  if (norm(played) === expected.replace(/[+#]/g, "")) return true;
+  return false;
+}

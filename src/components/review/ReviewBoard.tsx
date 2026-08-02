@@ -91,7 +91,7 @@ export function ReviewBoard({
   return (
     <div
       className={cn(
-        "relative w-full aspect-square rounded-lg overflow-hidden shadow-[0_8px_40px_rgba(0,0,0,0.45)] select-none",
+        "relative w-full aspect-square max-h-[min(52dvh,420px)] mx-auto rounded-lg overflow-hidden shadow-[0_8px_40px_rgba(0,0,0,0.45)] select-none",
         className,
       )}
     >
@@ -162,13 +162,13 @@ export function ReviewBoard({
             <marker
               key={`m${i}`}
               id={`arrowhead-${i}`}
-              markerWidth="0.45"
-              markerHeight="0.45"
-              refX="0.2"
-              refY="0.225"
+              markerWidth="0.65"
+              markerHeight="0.65"
+              refX="0.28"
+              refY="0.32"
               orient="auto"
             >
-              <path d="M0,0 L0.45,0.225 L0,0.45 Z" fill={a.color} />
+              <path d="M0,0 L0.65,0.32 L0,0.64 Z" fill={a.color} />
             </marker>
           ))}
         </defs>
@@ -195,10 +195,10 @@ export function ReviewBoard({
               x2={endX}
               y2={endY}
               stroke={a.color}
-              strokeWidth={0.18}
+              strokeWidth={0.28}
               strokeLinecap="round"
               markerEnd={`url(#arrowhead-${i})`}
-              opacity={0.9}
+              opacity={0.95}
             />
           );
         })}

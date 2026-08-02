@@ -202,6 +202,15 @@ export default function SettingsPage() {
           <Link href="/play/live" className="btn btn-secondary justify-start">
             <Wifi size={16} /> Live multiplayer
           </Link>
+          <Link href="/profile" className="btn btn-secondary justify-start">
+            <Medal size={16} /> Profile
+          </Link>
+          <Link href="/games" className="btn btn-secondary justify-start">
+            Game database
+          </Link>
+          <Link href="/arena" className="btn btn-secondary justify-start">
+            Arenas
+          </Link>
           <Link href="/leaderboard" className="btn btn-secondary justify-start">
             <Medal size={16} /> Leaderboard & friends
           </Link>

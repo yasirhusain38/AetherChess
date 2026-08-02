@@ -4,7 +4,29 @@ import Link from "next/link";
 import { Bot, Crosshair, Flame, Shield, Swords, Target, Zap } from "lucide-react";
 import type { UltraDeepResult } from "@/lib/chess/ultraDeepScout";
 import { SeverityBadge, StatBar } from "@/components/ui/StatBar";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { cn } from "@/lib/utils";
+
+const SCORE_HELP: Record<string, string> = {
+  Oracle:
+    "Overall “how strong is this report?” score. Higher = we learned more useful patterns from their games.",
+  Prep: "How much free edge you get by preparing. High prep score = easy targets (weak openings, habits).",
+  "Stalker+":
+    "How predictable they are. Higher means they repeat openings and patterns you can study.",
+  Entropy:
+    "How random their play looks. Low entropy = same ideas again and again. High = harder to prep against.",
+};
+
+const METRIC_HELP: Record<string, string> = {
+  "Collapse rate":
+    "How often they lose a good or equal position. High = they throw away wins — keep pressure!",
+  "Steal rate": "How often they save a bad position and still win or draw. High = they fight hard when losing.",
+  "When ahead": "Their results when they are winning on the board. Low wins = they struggle to finish.",
+  "When behind": "Results when they are worse. Shows if they resign early or claw back.",
+  "Style radar": "Quick picture of how they like to play (attack, speed, endgames, etc.).",
+  "Piece DNA": "Which pieces they move a lot vs ignore. Use that to choose plans that hurt them.",
+  "Prep pack": "Short list of concrete ideas to use in your next game against them.",
+};
 
 export function UltraReport({
   ultra,
@@ -17,15 +39,21 @@ export function UltraReport({
 }) {
   return (
     <div className="space-y-4">
-      {/* Oracle hero */}
+      {/* Oracle hero — plain language */}
       <div className="panel p-5 sm:p-6 space-y-4 glow-ring border-emerald-500/20">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="section-title flex items-center gap-2">
-              <Zap size={12} className="text-amber-400" /> Aether Oracle
+              <Zap size={12} className="text-amber-400" /> Scout report
+              <InfoTip title="What is this?">
+                We look at their recent online games and turn them into simple tips so you know what
+                to play — no hard jargon required.
+              </InfoTip>
             </div>
-            <h2 className="text-xl font-semibold mt-1">Ultra-deep forensic dossier</h2>
-            <p className="text-sm text-[var(--text-muted)] mt-1 max-w-2xl">{ultra.battlePlan.headline}</p>
+            <h2 className="text-xl font-semibold mt-1">How {username} plays</h2>
+            <p className="text-sm text-[var(--text-muted)] mt-1 max-w-2xl">
+              {ultra.battlePlan.headline}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <ScorePill label="Oracle" value={ultra.oracleScore} accent="cyan" />
@@ -38,12 +66,16 @@ export function UltraReport({
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {ultra.oracleBreakdown.map((b) => (
             <div key={b.label} className="glass rounded-xl p-3">
-              <div className="flex justify-between text-[10px] uppercase text-[var(--text-dim)]">
-                <span>{b.label}</span>
-                <span>w{b.weight}</span>
+              <div className="flex justify-between text-[10px] uppercase text-[var(--text-dim)] items-center">
+                <span className="flex items-center gap-0.5">
+                  {b.label}
+                  <InfoTip title={b.label}>
+                    {SCORE_HELP[b.label] || b.note || "Part of the overall scout score."}
+                  </InfoTip>
+                </span>
               </div>
               <div className="font-mono text-lg font-semibold mt-0.5">{b.score}</div>
-              <div className="text-[11px] text-[var(--text-muted)] truncate">{b.note}</div>
+              <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">{b.note}</div>
               <div className="progress-bar mt-2">
                 <span style={{ width: `${b.score}%` }} />
               </div>
@@ -52,27 +84,33 @@ export function UltraReport({
         </div>
 
         <div className="text-xs text-[var(--text-dim)] flex flex-wrap gap-3">
-          <span>
-            Reliability:{" "}
-            <strong className="text-amber-400 capitalize">{ultra.confidence.reliability}</strong>
+          <span className="inline-flex items-center">
+            Trust level:{" "}
+            <strong className="text-amber-400 capitalize ml-1">{ultra.confidence.reliability}</strong>
+            <InfoTip title="Trust level">
+              How much you can trust this report. More recent games = higher trust.
+            </InfoTip>
           </span>
           <span>{ultra.confidence.dataFreshness}</span>
-          <span>Sample quality {ultra.confidence.sampleQuality}/100</span>
+          <span>Games quality {ultra.confidence.sampleQuality}/100</span>
         </div>
       </div>
 
       {/* Battle plan */}
       <div className="panel p-5 space-y-4 border border-amber-400/20">
         <div className="section-title flex items-center gap-2">
-          <Swords size={12} className="text-amber-300" /> Today&apos;s battle plan
+          <Swords size={12} className="text-amber-300" /> Simple game plan
+          <InfoTip title="Game plan">
+            Practical tips for your next game: which color, speed, opening, and mindset.
+          </InfoTip>
         </div>
         <div className="grid md:grid-cols-2 gap-3 text-sm">
-          <PlanRow title="Color" body={ultra.battlePlan.colorAdvice} />
-          <PlanRow title="Time control" body={ultra.battlePlan.timeAdvice} />
-          <PlanRow title="Opening" body={ultra.battlePlan.openingAdvice} />
-          <PlanRow title="Middlegame" body={ultra.battlePlan.middlegameAdvice} />
-          <PlanRow title="Endgame" body={ultra.battlePlan.endgameAdvice} />
-          <PlanRow title="Psychology" body={ultra.battlePlan.psychologicalAdvice} />
+          <PlanRow title="Color" body={ultra.battlePlan.colorAdvice} tip="Which side you should prefer if you can choose." />
+          <PlanRow title="Time control" body={ultra.battlePlan.timeAdvice} tip="Bullet / blitz / rapid — pick the speed that hurts them." />
+          <PlanRow title="Opening" body={ultra.battlePlan.openingAdvice} tip="What to play in the first moves." />
+          <PlanRow title="Middlegame" body={ultra.battlePlan.middlegameAdvice} tip="How to play once the opening is over." />
+          <PlanRow title="Endgame" body={ultra.battlePlan.endgameAdvice} tip="Late-game tips when few pieces remain." />
+          <PlanRow title="Mindset" body={ultra.battlePlan.psychologicalAdvice} tip="How they react after wins/losses — use it." />
         </div>
         <div className="grid md:grid-cols-2 gap-3">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3">
@@ -133,7 +171,10 @@ export function UltraReport({
       {/* Style radar + conversion */}
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="panel p-5 space-y-3">
-          <div className="section-title">Style radar (8-axis)</div>
+          <div className="section-title flex items-center gap-1">
+            How they like to play
+            <InfoTip title="Style chart">{METRIC_HELP["Style radar"]}</InfoTip>
+          </div>
           {ultra.styleRadar.labels.map((label, i) => (
             <StatBar
               key={label}
@@ -145,21 +186,36 @@ export function UltraReport({
         </div>
         <div className="panel p-5 space-y-3">
           <div className="section-title flex items-center gap-2">
-            <Target size={12} /> Conversion physics
+            <Target size={12} /> Converting wins
+            <InfoTip title="Converting wins">
+              Do they finish when better, or throw games? High collapse = keep attacking them.
+            </InfoTip>
           </div>
           <div className="grid grid-cols-2 gap-2 text-sm">
-            <Mini label="Collapse rate" value={`${ultra.conversion.collapseRate}%`} danger />
-            <Mini label="Steal rate" value={`${ultra.conversion.stealRate}%`} good />
+            <Mini
+              label="Collapse rate"
+              value={`${ultra.conversion.collapseRate}%`}
+              danger
+              tip={METRIC_HELP["Collapse rate"]}
+            />
+            <Mini
+              label="Comeback rate"
+              value={`${ultra.conversion.stealRate}%`}
+              good
+              tip={METRIC_HELP["Steal rate"]}
+            />
             <Mini
               label="When ahead"
               value={`${ultra.conversion.whenAheadWins}W ${ultra.conversion.whenAheadDraws}D ${ultra.conversion.whenAheadLosses}L`}
+              tip={METRIC_HELP["When ahead"]}
             />
             <Mini
               label="When behind"
               value={`${ultra.conversion.whenBehindWins}W ${ultra.conversion.whenBehindDraws}D ${ultra.conversion.whenBehindLosses}L`}
+              tip={METRIC_HELP["When behind"]}
             />
           </div>
-          <div className="section-title pt-2">Phase blunder heat</div>
+          <div className="section-title pt-2">Where they blunder</div>
           <StatBar label="Opening" value={ultra.phaseBlunderHeat.opening} color="var(--warning)" />
           <StatBar
             label="Middlegame"
@@ -173,22 +229,32 @@ export function UltraReport({
       {/* Piece DNA + signatures */}
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="panel p-5 space-y-3">
-          <div className="section-title">Piece DNA</div>
+          <div className="section-title flex items-center gap-1">
+            Favorite pieces
+            <InfoTip title="Favorite pieces">{METRIC_HELP["Piece DNA"]}</InfoTip>
+          </div>
           <p className="text-sm text-[var(--text-muted)]">
-            Favorite: <strong className="text-white">{ultra.pieceDNA.favoritePiece}</strong> ·
-            Neglected: <strong className="text-white">{ultra.pieceDNA.neglectedPiece}</strong>
+            They love the <strong className="text-white">{ultra.pieceDNA.favoritePiece}</strong> ·
+            they underuse the{" "}
+            <strong className="text-white">{ultra.pieceDNA.neglectedPiece}</strong>
           </p>
-          <div className="section-title">Move share</div>
+          <div className="section-title">How often each piece moves</div>
           {Object.entries(ultra.pieceDNA.movedShare).map(([k, v]) => (
             <StatBar key={k} label={k.toUpperCase()} value={v} color="var(--accent)" />
           ))}
-          <div className="section-title pt-1">Hang tendency (approx)</div>
+          <div className="section-title pt-1">Pieces they hang (lose for free)</div>
           {Object.entries(ultra.pieceDNA.hungTendency).map(([k, v]) => (
             <StatBar key={k} label={k.toUpperCase()} value={v} color="var(--danger)" />
           ))}
         </div>
         <div className="panel p-5 space-y-3">
-          <div className="section-title">Signature metrics (Aether-only)</div>
+          <div className="section-title flex items-center gap-1">
+            Extra stats
+            <InfoTip title="Extra stats">
+              Deeper habits (queen early, trades, checks). Tap any idea in the prep list below for
+              how to use them.
+            </InfoTip>
+          </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {(
               [
@@ -222,7 +288,8 @@ export function UltraReport({
       {/* Prep pack */}
       <div className="panel p-5 space-y-3">
         <div className="section-title flex items-center gap-2">
-          <Flame size={12} className="text-orange-300" /> 5-line prep pack
+          <Flame size={12} className="text-orange-300" /> Top 5 prep ideas
+          <InfoTip title="Prep ideas">{METRIC_HELP["Prep pack"]}</InfoTip>
         </div>
         {ultra.prepPack.map((p) => (
           <div
@@ -479,7 +546,10 @@ function ScorePill({
           : "var(--success)";
   return (
     <div className="glass rounded-2xl px-3 py-2 min-w-[4.5rem] text-center">
-      <div className="text-[9px] uppercase text-[var(--text-dim)]">{label}</div>
+      <div className="text-[9px] uppercase text-[var(--text-dim)] flex items-center justify-center gap-0.5">
+        {label}
+        {SCORE_HELP[label] && <InfoTip title={label}>{SCORE_HELP[label]}</InfoTip>}
+      </div>
       <div className="text-xl font-mono font-semibold" style={{ color: ring }}>
         {value}
       </div>
@@ -487,10 +557,21 @@ function ScorePill({
   );
 }
 
-function PlanRow({ title, body }: { title: string; body: string }) {
+function PlanRow({
+  title,
+  body,
+  tip,
+}: {
+  title: string;
+  body: string;
+  tip?: string;
+}) {
   return (
     <div className="rounded-xl border border-white/8 bg-white/[0.02] p-3">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--text-dim)]">{title}</div>
+      <div className="text-[10px] uppercase tracking-wide text-[var(--text-dim)] flex items-center gap-0.5">
+        {title}
+        {tip && <InfoTip title={title}>{tip}</InfoTip>}
+      </div>
       <p className="text-sm text-[var(--text-muted)] mt-1 leading-relaxed">{body}</p>
     </div>
   );
@@ -501,18 +582,23 @@ function Mini({
   value,
   danger,
   good,
+  tip,
 }: {
   label: string;
   value: string | number;
   danger?: boolean;
   good?: boolean;
+  tip?: string;
 }) {
   return (
-    <div className="flex justify-between text-xs py-0.5">
-      <span className="text-[var(--text-dim)]">{label}</span>
+    <div className="flex justify-between text-xs py-0.5 gap-2">
+      <span className="text-[var(--text-dim)] flex items-center gap-0.5 min-w-0">
+        {label}
+        {tip && <InfoTip title={label}>{tip}</InfoTip>}
+      </span>
       <span
         className={cn(
-          "font-mono",
+          "font-mono shrink-0",
           danger && "text-[var(--danger)]",
           good && "text-[var(--success)]",
         )}

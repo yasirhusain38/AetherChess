@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createRoom, listOpenRooms } from "@/lib/multiplayer/store";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const rooms = await listOpenRooms();
   return NextResponse.json({ rooms });
@@ -13,12 +15,18 @@ export async function POST(req: Request) {
       rating?: number;
       timeControl?: string;
       baseMs?: number;
+      rated?: boolean;
+      public?: boolean;
+      variant?: "standard" | "chess960";
     };
     const { room, playerId } = await createRoom({
       name: body.name || "Player",
       rating: body.rating,
       timeControl: body.timeControl,
       baseMs: body.baseMs,
+      rated: body.rated,
+      public: body.public,
+      variant: body.variant,
     });
     return NextResponse.json({ room, playerId });
   } catch (e) {

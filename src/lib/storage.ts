@@ -59,7 +59,23 @@ export function subscribeStorage(cb: () => void) {
 
 export function bumpStorageEpoch() {
   storageEpoch += 1;
-  storageListeners.forEach((l) => l());
+  // Always defer listener notifications to a macrotask so we never call
+  // setState during React render / another setState updater
+  // (saveGame → bump → useSyncExternalStore was crashing PlayInner).
+  const notify = () => {
+    storageListeners.forEach((l) => {
+      try {
+        l();
+      } catch {
+        /* ignore */
+      }
+    });
+  };
+  if (typeof window !== "undefined") {
+    window.setTimeout(notify, 0);
+  } else {
+    setTimeout(notify, 0);
+  }
 }
 
 export interface UserStats {
@@ -163,7 +179,8 @@ export function saveGame(game: Omit<SavedGame, "id" | "createdAt"> & { id?: stri
     createdAt: Date.now(),
   };
   games.unshift(entry);
-  writeJSON(GAMES_KEY, games.slice(0, 50));
+  // Unlimited local history (soft cap only for browser storage safety)
+  writeJSON(GAMES_KEY, games.slice(0, 2000));
   return entry;
 }
 

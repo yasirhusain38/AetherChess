@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Chess } from "chess.js";
 import { Cpu, Sparkles, Upload } from "lucide-react";
@@ -68,13 +68,26 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
     return c.fen();
   }, [summary, cursor]);
 
-  const engine = useMemo(() => {
-    if (!engineOn) return null;
-    try {
-      return analyzePosition(fenAt, depth, 3);
-    } catch {
-      return null;
+  // Defer minimax off the critical path so board navigation never freezes
+  const [engine, setEngine] = useState<ReturnType<typeof analyzePosition> | null>(null);
+  useEffect(() => {
+    if (!engineOn) {
+      setEngine(null);
+      return;
     }
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      try {
+        const r = analyzePosition(fenAt, Math.min(depth, 3), 2);
+        if (!cancelled) setEngine(r);
+      } catch {
+        if (!cancelled) setEngine(null);
+      }
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
   }, [fenAt, engineOn, depth]);
 
   const lastMove =

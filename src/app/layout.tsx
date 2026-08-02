@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SessionProvider } from "@/components/auth/SessionProvider";
 import { Shell } from "@/components/layout/Shell";
+import { RegisterSW } from "@/components/pwa/RegisterSW";
+import { InstallBanner } from "@/components/pwa/InstallBanner";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -66,6 +68,8 @@ export default function RootLayout({
       <body className="min-h-full">
         <SessionProvider>
           <Shell>{children}</Shell>
+          <RegisterSW />
+          <InstallBanner />
         </SessionProvider>
       </body>
     </html>
