@@ -146,7 +146,7 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
     );
     if (blunders)
       out.push(`${blunders} blunder(s) — review the red timeline markers first.`);
-    if (books >= 6) out.push("Solid book phase — decide earlier where to deviate for advantage.");
+    if (books >= 6) out.push("Solid theory phase — decide earlier where to deviate for advantage.");
     if (summary.criticalMoments[0] != null)
       out.push(`First critical moment around move ${Math.ceil((summary.criticalMoments[0] + 1) / 2)}.`);
     if (engine?.lines[0])
@@ -269,7 +269,7 @@ function AnalyzeInner({ initialPgn, initialGameId }: { initialPgn: string; initi
                 <div className="text-xs text-[var(--text-muted)] space-y-1.5">
                   <p>
                     <strong className="text-white">Opening:</strong> first{" "}
-                    {Math.min(10, summary.moves.length)} moves — book/novelty balance shapes the plan.
+                    {Math.min(10, summary.moves.length)} moves — theory vs novelty balance shapes the plan.
                   </p>
                   <p>
                     <strong className="text-white">Endgame:</strong> final accuracy gap{" "}

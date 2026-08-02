@@ -40,7 +40,7 @@ export function gradeLabel(g: SigmaGrade): string {
     best: "Best",
     excellent: "Excellent",
     good: "Good",
-    book: "Book",
+    book: "Theory",
     strange: "Strange",
     inaccuracy: "Inaccuracy",
     mistake: "Mistake",
@@ -143,7 +143,7 @@ export function commentForGrade(g: SigmaGrade, san: string): string {
     case "good":
       return `${san} — Solid practical move.`;
     case "book":
-      return `${san} — Opening book.`;
+      return `${san} — Theory. Standard opening line.`;
     case "strange":
       return `${san} — Strange. Slightly off the best path.`;
     case "inaccuracy":

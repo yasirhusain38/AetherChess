@@ -62,7 +62,7 @@ const COMMENTS: Record<MoveClass, string[]> = {
   best: ["Best move. Engine-approved.", "Precise. Keeps maximum advantage."],
   excellent: ["Excellent. Clean and purposeful.", "Strong continuation."],
   good: ["Solid. Nothing wrong here.", "Good practical choice."],
-  book: ["Opening book move — on well-known ground.", "Theory. Keep developing with a plan."],
+  book: ["Theory move — on well-known ground.", "Opening theory. Keep developing with a plan."],
   inaccuracy: [
     "Slight inaccuracy. A cleaner move was available.",
     "A bit imprecise — small edge slips away.",
@@ -222,7 +222,7 @@ export function classLabel(c: MoveClass): string {
     best: "Best",
     excellent: "Nice",
     good: "Good",
-    book: "Book",
+    book: "Theory",
     inaccuracy: "Inaccuracy",
     mistake: "Mistake",
     blunder: "Clown",

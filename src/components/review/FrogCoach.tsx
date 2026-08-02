@@ -111,6 +111,23 @@ export function GradeGlyph({
       </svg>
     );
   }
+  // Opening theory (was "book") — compass / known line, not a book icon
+  if (g === "book") {
+    return (
+      <svg {...common} aria-label="Theory">
+        <circle cx="16" cy="16" r="15" fill="#94a3b8" />
+        {/* compass-style mark: known opening path */}
+        <circle cx="16" cy="16" r="5.5" fill="none" stroke="#0f172a" strokeWidth="2" />
+        <path
+          d="M16 7 L16 11 M16 21 L16 25 M7 16 L11 16 M21 16 L25 16"
+          stroke="#0f172a"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <circle cx="16" cy="16" r="1.8" fill="#0f172a" />
+      </svg>
+    );
+  }
   if (g === "strange" || g === "inaccuracy") {
     return (
       <svg {...common}>

@@ -147,7 +147,7 @@ export default function HomePage() {
           ))}
         </div>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
-          {["Sigma", "Awesome", "Best", "Nice", "Book", "Inaccuracy", "Mistake", "Clown"].map(
+          {["Sigma", "Awesome", "Best", "Nice", "Theory", "Inaccuracy", "Mistake", "Clown"].map(
             (g) => (
               <span
                 key={g}
@@ -255,7 +255,7 @@ function cnGrade(g: string) {
     Awesome: "grade-pill grade-awesome",
     Best: "grade-pill grade-best",
     Nice: "grade-pill grade-nice",
-    Book: "grade-pill grade-book",
+    Theory: "grade-pill grade-book",
     Inaccuracy: "grade-pill grade-inaccuracy",
     Mistake: "grade-pill grade-mistake",
     Clown: "grade-pill grade-clown",

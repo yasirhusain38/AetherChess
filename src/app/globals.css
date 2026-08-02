@@ -133,7 +133,8 @@ body {
 .grade-best { color: #061018; background: var(--accent); }
 .grade-nice { color: #061018; background: var(--nice); }
 .grade-good { color: #c8e6c9; background: rgba(129, 182, 76, 0.2); border-color: rgba(129, 182, 76, 0.35); }
-.grade-book { color: #b0bec5; background: rgba(176, 190, 197, 0.15); border-color: rgba(176, 190, 197, 0.3); }
+/* Theory (opening) grade — slate compass tone */
+.grade-book { color: #c5cdd6; background: rgba(148, 163, 184, 0.18); border-color: rgba(148, 163, 184, 0.4); }
 .grade-inaccuracy { color: #061018; background: var(--warning); }
 .grade-mistake { color: #fff; background: #ff8a4c; }
 .grade-clown { color: #fff; background: var(--clown); }
