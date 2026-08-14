@@ -38,10 +38,16 @@ const PRODUCTS = [
     icon: Sparkles,
   },
   {
-    href: "/train",
+    href: "/puzzles",
     title: "Free Puzzles",
-    body: "Unlimited tactics + Puzzle Storm. No paywall on training volume.",
+    body: "Daily, streak, storm, rush, and tactics from a live master-game feed. No paywall.",
     icon: GraduationCap,
+  },
+  {
+    href: "/learn",
+    title: "Learn",
+    body: "Courses, tablebase endgames, opening repertoire, and Supercoach from your games.",
+    icon: BookOpen,
   },
   {
     href: "/openings",
@@ -189,6 +195,7 @@ export default function HomePage() {
             "Import Chess.com, Lichess, or any PGN in one place.",
             "Browser-friendly analysis with accuracy + graded moves.",
             "Then Scout opponents and train Twin Bots — unique to Aether.",
+            "See the full side-by-side vs Chess.com, Lichess, Aimchess, and Chessable.",
           ].map((t) => (
             <li key={t} className="flex gap-2">
               <Check size={16} className="text-emerald-400 shrink-0 mt-0.5" />
@@ -196,6 +203,9 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+        <Link href="/compare" className="text-sm text-amber-400 hover:underline inline-block">
+          Full comparison table →
+        </Link>
       </section>
 
       <section className="max-w-xl mx-auto">
@@ -231,7 +241,8 @@ export default function HomePage() {
         <div>
           <div className="section-title mb-2">Train</div>
           <ul className="space-y-1.5 text-[var(--text-muted)]">
-            <li><Link href="/train" className="hover:text-white">Puzzles</Link></li>
+            <li><Link href="/puzzles" className="hover:text-white">Puzzles</Link></li>
+            <li><Link href="/learn" className="hover:text-white">Learn</Link></li>
             <li><Link href="/openings" className="hover:text-white">Opening trainer</Link></li>
             <li><Link href="/supercoach" className="hover:text-white">Supercoach</Link></li>
           </ul>
@@ -241,7 +252,9 @@ export default function HomePage() {
           <ul className="space-y-1.5 text-[var(--text-muted)]">
             <li><Link href="/scout" className="hover:text-white">Scout</Link></li>
             <li><Link href="/play/live" className="hover:text-white">Live multiplayer</Link></li>
+            <li><Link href="/news" className="hover:text-white">News</Link></li>
             <li><Link href="/blog" className="hover:text-white">Blog</Link></li>
+            <li><Link href="/compare" className="hover:text-white">vs Chess.com</Link></li>
           </ul>
         </div>
       </footer>

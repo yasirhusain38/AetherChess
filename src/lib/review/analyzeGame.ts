@@ -383,14 +383,28 @@ export async function analyzeGamePgnFallback(pgn: string): Promise<GameReviewRes
   black.accuracy = summary.accuracyBlack;
   const coach = coachText(white, black, moves);
 
+  let openingName = headers.opening;
+  let eco = headers.eco;
+  try {
+    const { openingFromSans } = await import("@/lib/chess/openingName");
+    const sans = moves.map((m) => m.san);
+    const op = openingFromSans(sans);
+    if (!openingName || openingName === "Unknown opening") {
+      openingName = op.name;
+      eco = op.eco ?? eco;
+    }
+  } catch {
+    /* */
+  }
+
   return {
     id: `rev_fb_${Date.now().toString(36)}`,
     pgn,
     white,
     black,
     result: headers.result || summary.result,
-    openingName: headers.opening,
-    eco: headers.eco,
+    openingName,
+    eco,
     moves,
     evalGraph,
     timeSeries: moves.map((m) => ({

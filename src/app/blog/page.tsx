@@ -1,14 +1,21 @@
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Rss } from "lucide-react";
 import { allPosts } from "@/lib/blog/posts";
 import { pageMeta } from "@/lib/seo";
+import { BlogIndex } from "@/components/blog/BlogIndex";
 
 export const metadata = pageMeta({
   title: "Chess Improvement Blog",
   description:
-    "Free chess guides: opponent scouting, streaks, Twin Bot training, platform comparisons, and game review checklists.",
+    "Free chess guides: opening explorer walkthroughs, opponent scouting, Twin Bot training, Aimchess/Chessable alternatives, and game review checklists.",
   path: "/blog",
-  keywords: ["chess blog", "chess improvement", "chess preparation guides"],
+  keywords: [
+    "chess blog",
+    "chess improvement",
+    "chess opening guides",
+    "chessable alternative",
+    "aimchess alternative",
+  ],
 });
 
 export default function BlogIndexPage() {
@@ -22,32 +29,19 @@ export default function BlogIndexPage() {
           Chess improvement blog
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-2">
-          SEO-friendly guides that teach real habits — and pull players into Scout, Analyze, and
-          Play.
+          Opening guides with a live explorer, rating milestones, and honest platform
+          comparisons — then jump into Scout, Review, or Play.
         </p>
-      </div>
-      <div className="space-y-4">
-        {posts.map((p) => (
-          <Link
-            key={p.slug}
-            href={`/blog/${p.slug}`}
-            className="panel panel-hover p-5 block space-y-2"
-          >
-            <div className="flex flex-wrap gap-2 text-[10px] uppercase text-[var(--text-dim)]">
-              <span>{p.date}</span>
-              <span>·</span>
-              <span>{p.readMinutes} min</span>
-              {p.tags.map((t) => (
-                <span key={t} className="chip !cursor-default !py-0.5">
-                  {t}
-                </span>
-              ))}
-            </div>
-            <h2 className="text-lg font-semibold text-white">{p.title}</h2>
-            <p className="text-sm text-[var(--text-muted)]">{p.description}</p>
+        <div className="flex flex-wrap gap-3 mt-2 text-xs">
+          <Link href="/compare" className="text-amber-400 hover:underline">
+            Aether vs Chess.com vs Lichess →
           </Link>
-        ))}
+          <Link href="/rss.xml" className="text-[var(--text-dim)] hover:text-white inline-flex items-center gap-1">
+            <Rss size={12} /> RSS
+          </Link>
+        </div>
       </div>
+      <BlogIndex posts={posts} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { useQueryParams } from "@/lib/hooks/useQueryParams";
-import { Bot, Flag, History, RotateCcw, Users, User, Wifi } from "lucide-react";
+import { Bot, EyeOff, Flag, History, RotateCcw, Undo2, Users, User, Wifi } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
 import { PromotionPicker } from "@/components/chess/PromotionPicker";
 import {
@@ -14,7 +14,7 @@ import {
   type BotConfig,
 } from "@/lib/chess/botPresets";
 import { lazyEngineMove, lazyPickBotMove } from "@/lib/chess/botLazy";
-import { TIME_CONTROLS } from "@/lib/chess/constants";
+import { TIME_CONTROLS, parseTimeControl } from "@/lib/chess/constants";
 import { buildPgn, resultFromChess } from "@/lib/chess/pgn";
 import {
   VARIANT_META,
@@ -39,6 +39,7 @@ import { soundFromSan, playSound } from "@/lib/chess/sound";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { PostGameEmotion } from "@/components/growth/PostGameEmotion";
+import { InstantPostGameReview } from "@/components/review/InstantPostGameReview";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { loadEngagement, trackGamePlayed } from "@/lib/engagement";
 import { bumpStats, listGames, saveGame } from "@/lib/storage";
@@ -63,6 +64,13 @@ export default function PlayPage() {
   const [phase, setPhase] = useState<Phase>("lobby");
   const [mode, setMode] = useState<Mode>("bot");
   const [timeId, setTimeId] = useState("5+0");
+  const [customMin, setCustomMin] = useState(7);
+  const [customInc, setCustomInc] = useState(0);
+  const [rated, setRated] = useState(true);
+  const [zen, setZen] = useState(false);
+  const [timeOdds, setTimeOdds] = useState(0);
+  const [pieceOdds, setPieceOdds] = useState<"none" | "queen" | "rook" | "knight">("none");
+  const [premove, setPremove] = useState<{ from: string; to: string } | null>(null);
   const [colorChoice, setColorChoice] = useState<"white" | "black" | "random">("white");
   const [botKey, setBotKey] = useState("nova");
   const [useEngineBot, setUseEngineBot] = useState(true);
@@ -84,6 +92,7 @@ export default function PlayPage() {
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [ratingNote, setRatingNote] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [endedPgn, setEndedPgn] = useState<string | null>(null);
   const [lastXp, setLastXp] = useState<number | null>(null);
   const [gameWon, setGameWon] = useState(false);
   const [gameDraw, setGameDraw] = useState(false);
@@ -109,7 +118,11 @@ export default function PlayPage() {
     return listGames().slice(0, 6);
   }, [storageEpoch]);
 
-  const tc = TIME_CONTROLS.find((t) => t.id === timeId) ?? TIME_CONTROLS[3];
+  const tc = parseTimeControl(timeId);
+  const ratedRef = useRef(rated);
+  const snapsRef = useRef<
+    { fen: string; history: string[]; vs: VariantState; last: { from: string; to: string } | null }[]
+  >([]);
   const game = useMemo(() => {
     try {
       return new Chess(fen);
@@ -136,6 +149,9 @@ export default function PlayPage() {
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+  useEffect(() => {
+    ratedRef.current = rated;
+  }, [rated]);
 
   // Deep links (?twin= / ?bot=) after mount — avoids Suspense "Loading play…" forever
   useEffect(() => {
@@ -169,6 +185,13 @@ export default function PlayPage() {
         event: mode === "pass" ? "Aether Pass & Play" : "Aether Bot Match",
         timeControl: tc.id,
       });
+      // Handoff for instant review + full /review without waiting on storage
+      setEndedPgn(pgn);
+      try {
+        sessionStorage.setItem("aether.pendingReviewPgn", pgn);
+      } catch {
+        /* */
+      }
 
       let accuracyWhite: number | undefined;
       let accuracyBlack: number | undefined;
@@ -206,6 +229,18 @@ export default function PlayPage() {
           ? false
           : (result === "1-0" && playerColor === "w") ||
             (result === "0-1" && playerColor === "b");
+      if (mode === "twin") {
+        try {
+          const { recordTwinResult, upsertTwin } = await import("@/lib/twin/ladder");
+          upsertTwin({ name: bot.name.replace(/^Twin · /, ""), repertoire: bot.repertoire });
+          recordTwinResult(
+            bot.name.replace(/^Twin · /, ""),
+            result === "1/2-1/2" ? "draw" : youWon ? "win" : "loss",
+          );
+        } catch {
+          /* */
+        }
+      }
       const youLost =
         mode === "pass"
           ? false
@@ -243,7 +278,11 @@ export default function PlayPage() {
         setLastXp(null);
       }
 
-      if (mode !== "pass" && (result === "1-0" || result === "0-1" || result === "1/2-1/2")) {
+      if (
+        ratedRef.current &&
+        mode !== "pass" &&
+        (result === "1-0" || result === "0-1" || result === "1/2-1/2")
+      ) {
         try {
           const score: 0 | 0.5 | 1 = isDraw
             ? 0.5
@@ -265,7 +304,7 @@ export default function PlayPage() {
           setRatingNote(null);
         }
       } else {
-        setRatingNote(null);
+        setRatingNote(ratedRef.current ? null : "Unrated — no rating change");
       }
       playSound("gameEnd", settings.sound);
     },
@@ -358,23 +397,45 @@ export default function PlayPage() {
     const vs = initialVariantState(variant);
     setVariantState(vs);
     variantStateRef.current = vs;
+    if (pieceOdds !== "none" && mode !== "pass") {
+      const oddsType = pieceOdds === "queen" ? "q" : pieceOdds === "rook" ? "r" : "n";
+      const opp: "w" | "b" = pc === "w" ? "b" : "w";
+      for (const row of c.board()) {
+        let stripped = false;
+        for (const p of row) {
+          if (p && p.color === opp && p.type === oddsType) {
+            c.remove(p.square);
+            stripped = true;
+            break;
+          }
+        }
+        if (stripped) break;
+      }
+    }
+
     setBot(config);
     setPlayerColor(pc);
     setFen(c.fen());
     setHistory([]);
     historyRef.current = [];
     setLastMove(null);
-    setWhiteMs(tc.baseMs);
-    setBlackMs(tc.baseMs);
+    setPremove(null);
+    snapsRef.current = [];
+    const youExtra = timeOdds * 60_000;
+    const wClock = tc.baseMs + (pc === "w" ? youExtra : 0);
+    const bClock = tc.baseMs + (pc === "b" ? youExtra : 0);
+    setWhiteMs(wClock);
+    setBlackMs(bClock);
     setReviewNote(null);
     setRatingNote(null);
     setSavedId(null);
+    setEndedPgn(null);
     setPendingPromo(null);
     setDropPiece(null);
     setBoardOrientation(null);
     endedRef.current = false;
-    whiteMsRef.current = tc.baseMs;
-    blackMsRef.current = tc.baseMs;
+    whiteMsRef.current = wClock;
+    blackMsRef.current = bClock;
     fenRef.current = c.fen();
     phaseRef.current = "playing";
     setGameWon(false);
@@ -471,6 +532,12 @@ export default function PlayPage() {
       return false;
     }
 
+    snapsRef.current.push({
+      fen: fenRef.current,
+      history: historyRef.current.slice(),
+      vs: variantStateRef.current,
+      last: lastMove,
+    });
     fenRef.current = played.fen;
     setFen(played.fen);
     setVariantState(played.state);
@@ -481,6 +548,7 @@ export default function PlayPage() {
       return nh;
     });
     setLastMove({ from: played.from, to: played.to });
+    setPremove(null);
     soundFromSan(played.san, settings.sound);
     if (tc.id !== "unlimited") {
       try {
@@ -526,6 +594,45 @@ export default function PlayPage() {
     }
     return true;
   };
+
+  const takeback = () => {
+    if (phase !== "playing" || endedRef.current) return;
+    let turn: "w" | "b" = "w";
+    try {
+      turn = new Chess(fenRef.current).turn();
+    } catch {
+      return;
+    }
+    const pops = mode === "pass" ? 1 : turn === playerColor ? 2 : 1;
+    let snap:
+      | { fen: string; history: string[]; vs: VariantState; last: { from: string; to: string } | null }
+      | undefined;
+    for (let i = 0; i < pops; i++) snap = snapsRef.current.pop();
+    if (!snap) return;
+    fenRef.current = snap.fen;
+    setFen(snap.fen);
+    setHistory(snap.history);
+    historyRef.current = snap.history;
+    setVariantState(snap.vs);
+    variantStateRef.current = snap.vs;
+    setLastMove(snap.last);
+    setPremove(null);
+    setStatus("Takeback applied.");
+  };
+
+  useEffect(() => {
+    if (phase !== "playing" || !premove || !settings.premove) return;
+    try {
+      if (new Chess(fen).turn() !== playerColor) return;
+    } catch {
+      return;
+    }
+    const { from, to } = premove;
+    setPremove(null);
+    commitMove(from, to);
+    // commitMove is recreated each render — only run when fen/premove change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, phase, premove, playerColor, settings.premove]);
 
   // Clock — never call endGame inside setState updaters (React crash + frozen board)
   useEffect(() => {
@@ -798,10 +905,25 @@ export default function PlayPage() {
               Lobby
             </button>
             {phase === "playing" && (
-              <button type="button" className="btn btn-danger !py-2" onClick={resign}>
-                <Flag size={16} />
-                Resign
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost !py-2"
+                  onClick={() => setZen((z) => !z)}
+                  aria-label="Zen mode"
+                >
+                  <EyeOff size={16} />
+                  {zen ? "Exit zen" : "Zen"}
+                </button>
+                <button type="button" className="btn btn-secondary !py-2" onClick={takeback}>
+                  <Undo2 size={16} />
+                  Takeback
+                </button>
+                <button type="button" className="btn btn-danger !py-2" onClick={resign}>
+                  <Flag size={16} />
+                  Resign
+                </button>
+              </>
             )}
           </div>
         )}
@@ -866,6 +988,57 @@ export default function PlayPage() {
                     {t.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={cn(
+                    "chip",
+                    !TIME_CONTROLS.some((t) => t.id === timeId) && "chip-active",
+                  )}
+                  onClick={() => setTimeId(`${customMin}+${customInc}`)}
+                >
+                  Custom {customMin}+{customInc}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-[var(--text-muted)]">
+                <label className="flex items-center gap-1">
+                  Min
+                  <input
+                    type="number"
+                    min={0}
+                    max={180}
+                    className="input !py-1 !w-16"
+                    value={customMin}
+                    onChange={(e) => {
+                      const n = Math.max(0, Number(e.target.value) || 0);
+                      setCustomMin(n);
+                      setTimeId(`${n}+${customInc}`);
+                    }}
+                  />
+                </label>
+                <label className="flex items-center gap-1">
+                  Inc
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    className="input !py-1 !w-16"
+                    value={customInc}
+                    onChange={(e) => {
+                      const n = Math.max(0, Number(e.target.value) || 0);
+                      setCustomInc(n);
+                      setTimeId(`${customMin}+${n}`);
+                    }}
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="accent-emerald-500"
+                    checked={rated}
+                    onChange={(e) => setRated(e.target.checked)}
+                  />
+                  Rated
+                </label>
               </div>
               <p className="text-xs text-[var(--text-dim)] mt-2">
                 {timeId === "unlimited" ? (
@@ -918,6 +1091,32 @@ export default function PlayPage() {
                         onClick={() => setColorChoice(c)}
                       >
                         {c}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="section-title mb-2">Handicap (teaching)</div>
+                  <div className="flex flex-wrap gap-2">
+                    {([0, 1, 3, 5] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={cn("chip", timeOdds === m && "chip-active")}
+                        onClick={() => setTimeOdds(m)}
+                      >
+                        {m === 0 ? "Even clocks" : `+${m} min`}
+                      </button>
+                    ))}
+                    {(["none", "queen", "rook", "knight"] as const).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        className={cn("chip capitalize", pieceOdds === p && "chip-active")}
+                        onClick={() => setPieceOdds(p)}
+                      >
+                        {p === "none" ? "Even material" : `Odds: ${p}`}
                       </button>
                     ))}
                   </div>
@@ -1018,7 +1217,7 @@ export default function PlayPage() {
           </div>
         </div>
       ) : (
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div className={cn("grid gap-6 items-start", zen ? "" : "lg:grid-cols-[minmax(0,1fr)_320px]")}>
           <div className="space-y-3 max-w-[min(100%,560px)] mx-auto lg:mx-0 w-full">
             {(() => {
               const topColor = orientation === "white" ? "b" : "w";
@@ -1057,8 +1256,11 @@ export default function PlayPage() {
                     boardThemeId={settings.boardTheme}
                     showLegalMoves={settings.showLegalMoves && !dropPiece}
                     showCoordinates={settings.coord}
-                    // Pass & play + always allow the side-to-move on the board
                     allowBothSides={mode === "pass"}
+                    premoveEnabled={settings.premove && mode !== "pass"}
+                    premoveColor={playerColor}
+                    queuedPremove={premove}
+                    onPremove={(m) => setPremove({ from: m.from, to: m.to })}
                   />
                   {phase === "playing" && (
                     <p className="text-center text-xs text-[var(--text-muted)]">
@@ -1084,7 +1286,7 @@ export default function PlayPage() {
             })()}
           </div>
 
-          <div className="panel p-4 space-y-4">
+          <div className={cn("panel p-4 space-y-4", zen && "hidden lg:hidden")}>
             {variant === "crazyhouse" && phase === "playing" && (
               <div className="space-y-2">
                 <div className="section-title">Pocket (drops)</div>
@@ -1196,47 +1398,65 @@ export default function PlayPage() {
                             : playerColor === "w"
                               ? "0–1"
                               : "1–0"}
+                    {ratingNote ? ` · Rating ${ratingNote}` : ""}
                   </p>
                   <p className="text-[11px] text-[var(--text-dim)]">
                     Free forever · no daily game cap · play again unlimited.
                   </p>
                 </div>
+
+                {/* Instant high-quality analysis (competitor parity) */}
+                {(endedPgn || history.length > 0) && (
+                  <InstantPostGameReview
+                    pgn={
+                      endedPgn ||
+                      buildPgn({
+                        moves: history,
+                        white: "White",
+                        black: "Black",
+                        result: "*",
+                        event: "Aether",
+                        timeControl: tc.id,
+                      })
+                    }
+                    sans={history}
+                    playerColor={playerColor}
+                    youWon={gameWon}
+                    draw={gameDraw}
+                    savedId={savedId}
+                    resultText={status}
+                  />
+                )}
+
                 <PostGameEmotion
                   won={gameWon}
                   draw={gameDraw}
                   xpGain={lastXp ?? undefined}
                   streak={loadEngagement().streak}
-                  reviewHref={savedId ? `/review?game=${savedId}` : "/review"}
+                  reviewHref={
+                    savedId
+                      ? `/review?game=${savedId}`
+                      : endedPgn
+                        ? `/review?pgn=${encodeURIComponent(endedPgn)}`
+                        : "/review"
+                  }
                 />
-                <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-2">
-                  {reviewNote && <p className="text-xs text-amber-300/90">{reviewNote}</p>}
-                  {ratingNote && (
-                    <p className="text-xs text-amber-200/90 font-mono">Rating {ratingNote}</p>
-                  )}
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      className="btn btn-primary !py-2 !text-xs"
-                      onClick={startGame}
-                    >
-                      Play again
-                    </button>
-                    {savedId && (
-                      <Link
-                        href={`/review?game=${savedId}`}
-                        className="btn btn-secondary !py-2 !text-xs"
-                      >
-                        Full review
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-ghost !py-2 !text-xs"
-                      onClick={() => setPhase("lobby")}
-                    >
-                      Lobby
-                    </button>
-                  </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-primary !py-2 !text-xs"
+                    onClick={startGame}
+                  >
+                    Play again
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost !py-2 !text-xs"
+                    onClick={() => setPhase("lobby")}
+                  >
+                    Lobby
+                  </button>
                 </div>
               </div>
             )}

@@ -13,6 +13,9 @@ const DEFAULT: UserSettings = {
   highlightLastMove: true,
   coord: true,
   displayName: "You",
+  colorScheme: "dark",
+  premove: true,
+  moveConfirm: false,
 };
 
 export function useSettings() {

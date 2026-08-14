@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Upload } from "lucide-react";
+import { PhotoBoardImport } from "@/components/analyze/PhotoBoardImport";
 import {
   fetchChesscomGames,
   fetchLichessGames,
@@ -11,7 +12,7 @@ import {
 import { saveGame } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
-type Source = "chesscom" | "lichess" | "pgn";
+type Source = "chesscom" | "lichess" | "pgn" | "photo";
 
 const DEMOS = [
   { label: "Magnus Carlsen", user: "MagnusCarlsen", source: "lichess" as const },
@@ -102,6 +103,7 @@ export function GameImportHub({
             ["chesscom", "Chess.com"],
             ["lichess", "Lichess.org"],
             ["pgn", "PGN"],
+            ["photo", "Photo"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -119,7 +121,9 @@ export function GameImportHub({
         ))}
       </div>
 
-      {source !== "pgn" ? (
+      {source === "photo" ? (
+        <PhotoBoardImport onPgn={(text) => openPgn(text)} />
+      ) : source !== "pgn" ? (
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             className="input"

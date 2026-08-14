@@ -1,11 +1,16 @@
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
-  title: "Chess Opening Explorer With Win Rates",
+  title: "Free Chess Opening Explorer — Stats, Filters & Player Mode",
   description:
-    "Explore chess openings with masters-style win/draw/loss rates. Build repertoire knowledge free — no premium gate.",
+    "Statistical chess opening explorer with move frequency, win/draw/loss rates, rating & time-control filters, masters DB, and player explorer. Free forever.",
   path: "/explore",
-  keywords: ["chess opening explorer", "chess repertoire", "opening win rates"],
+  keywords: [
+    "chess opening explorer",
+    "lichess opening explorer free",
+    "chess move statistics",
+    "opening win rates by rating",
+  ],
 });
 
 export default function Layout({ children }: { children: React.ReactNode }) {

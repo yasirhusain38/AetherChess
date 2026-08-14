@@ -27,6 +27,11 @@ interface ChessBoardProps {
   showLegalMoves?: boolean;
   showCoordinates?: boolean;
   allowBothSides?: boolean;
+  /** Queue a move while it is not your turn */
+  premoveEnabled?: boolean;
+  premoveColor?: "w" | "b";
+  queuedPremove?: { from: string; to: string } | null;
+  onPremove?: (move: BoardMove) => void;
 }
 
 /** Memoized board — no remount on every FEN (was freezing play/review). */
@@ -43,6 +48,10 @@ export const ChessBoard = memo(function ChessBoard({
   showLegalMoves = true,
   showCoordinates = true,
   allowBothSides = false,
+  premoveEnabled = false,
+  premoveColor,
+  queuedPremove = null,
+  onPremove,
 }: ChessBoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [legalTargets, setLegalTargets] = useState<string[]>([]);
@@ -127,6 +136,21 @@ export const ChessBoard = memo(function ChessBoard({
     [pieceMap, onMove, chess, clearSelection],
   );
 
+  const premoveDests = useCallback(
+    (from: string) => {
+      if (!premoveEnabled || !premoveColor || turn === premoveColor) return [];
+      const parts = fen.split(" ");
+      parts[1] = premoveColor;
+      try {
+        const fake = new Chess(parts.join(" "));
+        return fake.moves({ square: from as ChessSquare, verbose: true }).map((m) => m.to);
+      } catch {
+        return [];
+      }
+    },
+    [premoveEnabled, premoveColor, turn, fen],
+  );
+
   const selectSquare = useCallback(
     (sq: string) => {
       if (!interactive && !onSquareClick) return;
@@ -134,20 +158,33 @@ export const ChessBoard = memo(function ChessBoard({
       if (!interactive) return;
       const piece = pieceMap.get(sq);
 
-      // Select own piece
-      if (piece && piece.color === turn && canControl(piece.color)) {
+      const premoving =
+        premoveEnabled &&
+        premoveColor &&
+        turn !== premoveColor &&
+        piece?.color === premoveColor;
+
+      // Select own piece (or premove piece)
+      if (piece && ((piece.color === turn && canControl(piece.color)) || premoving)) {
         if (selected === sq) {
           clearSelection();
           return;
         }
         setSelected(sq);
-        const moves = chess.moves({ square: sq as ChessSquare, verbose: true });
-        setLegalTargets(moves.map((m) => m.to));
+        const dests = premoving
+          ? premoveDests(sq)
+          : chess.moves({ square: sq as ChessSquare, verbose: true }).map((m) => m.to);
+        setLegalTargets(dests);
         return;
       }
 
-      // Try move to square
+      // Try move / premove to square
       if (selected && legalTargets.includes(sq)) {
+        if (premoveEnabled && premoveColor && turn !== premoveColor) {
+          onPremove?.({ from: selected, to: sq });
+          clearSelection();
+          return;
+        }
         attemptMove(selected, sq);
         return;
       }
@@ -165,6 +202,10 @@ export const ChessBoard = memo(function ChessBoard({
       chess,
       attemptMove,
       clearSelection,
+      premoveEnabled,
+      premoveColor,
+      premoveDests,
+      onPremove,
     ],
   );
 
@@ -229,6 +270,9 @@ export const ChessBoard = memo(function ChessBoard({
             const piece = pieceMap.get(sq);
             const isSelected = selected === sq;
             const isLast = Boolean(lastMove && (lastMove.from === sq || lastMove.to === sq));
+            const isPremove = Boolean(
+              queuedPremove && (queuedPremove.from === sq || queuedPremove.to === sq),
+            );
             const isLegal = showLegalMoves && legalTargets.includes(sq);
             const isCapture = isLegal && Boolean(piece);
             const isKingCheck = kingSquare === sq;
@@ -245,6 +289,7 @@ export const ChessBoard = memo(function ChessBoard({
                   isLight ? "square-light" : "square-dark",
                   isSelected && "square-selected",
                   isLast && "square-last",
+                  isPremove && "square-selected",
                   isKingCheck && "square-check",
                 )}
                 style={

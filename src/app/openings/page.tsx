@@ -10,6 +10,13 @@ import { useSettings } from "@/lib/hooks/useSettings";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { addXp } from "@/lib/engagement";
 import { cn } from "@/lib/utils";
+import {
+  addLine,
+  dueLines,
+  listRepertoires,
+  reviewLine,
+  upsertBook,
+} from "@/lib/openings/repertoire";
 
 type Drill = {
   name: string;
@@ -222,8 +229,70 @@ export default function OpeningTrainerPage() {
             <Check size={12} className="text-emerald-400 mt-0.5 shrink-0" />
             After a game review exposes a hole, drill that ECO here.
           </div>
+
+          <RepertoirePanel
+            lineName={drill.name}
+            eco={drill.eco}
+            sans={drill.line}
+          />
         </div>
       </div>
+    </div>
+  );
+}
+
+function RepertoirePanel({
+  lineName,
+  eco,
+  sans,
+}: {
+  lineName: string;
+  eco?: string;
+  sans: string[];
+}) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const books = typeof window === "undefined" ? [] : listRepertoires();
+  const due = typeof window === "undefined" ? [] : dueLines();
+
+  return (
+    <div className="border-t border-white/10 pt-3 space-y-2">
+      <div className="section-title">Your repertoire</div>
+      <button
+        type="button"
+        className="btn btn-secondary w-full !text-xs"
+        onClick={() => {
+          const book = upsertBook("Main book");
+          addLine(book.id, { name: lineName, color: "white", sans, eco });
+          setMsg(`Saved “${lineName}”`);
+        }}
+      >
+        Save this line
+      </button>
+      {msg && <p className="text-[11px] text-emerald-300">{msg}</p>}
+      {due[0] && (
+        <p className="text-[11px] text-amber-300">
+          Due: {due[0].line.name} ({due.length} lines)
+        </p>
+      )}
+      {books[0] && (
+        <ul className="text-[11px] text-[var(--text-muted)] space-y-1 max-h-24 overflow-y-auto">
+          {books[0].lines.slice(0, 8).map((l) => (
+            <li key={l.id} className="flex justify-between gap-2">
+              <span className="truncate">{l.name}</span>
+              <button
+                type="button"
+                className="text-emerald-400"
+                onClick={() => {
+                  reviewLine(books[0].id, l.id, true);
+                  setMsg(`Reviewed ${l.name}`);
+                }}
+              >
+                Knew it
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

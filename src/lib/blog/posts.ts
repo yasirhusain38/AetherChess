@@ -7,7 +7,10 @@ export interface BlogPost {
   readMinutes: number;
   /** SEO keywords */
   keywords: string[];
-  body: string; // markdown-ish simple paragraphs with ## headers
+  body: string; // markdown-ish; use {{explorer}} to embed Opening Explorer
+  embedExplorer?: boolean;
+  /** SAN path so the embedded explorer opens on the article's opening */
+  explorerSans?: string[];
 }
 
 export const POSTS: BlogPost[] = [
@@ -285,6 +288,261 @@ Private notes die in notebooks. A **Scout card** is a link: Oracle score, prep s
 Public games are public. Don’t harass people — use cards to **prepare**, not to pile on.
 `,
   },
+  {
+    slug: "italian-game-opening-guide",
+    title: "Italian Game Opening Guide: Plans After 1.e4 e5 2.Nf3 Nc6 3.Bc4",
+    description:
+      "Free Italian Game (Giuoco Piano / Two Knights) guide with typical plans, traps, and a live statistical explorer.",
+    date: "2026-08-02",
+    tags: ["Openings", "Guides"],
+    readMinutes: 8,
+    keywords: [
+      "italian game chess",
+      "giuoco piano guide",
+      "two knights defense",
+      "1.e4 e5 opening",
+    ],
+    embedExplorer: true,
+    explorerSans: ["e4", "e5", "Nf3", "Nc6", "Bc4"],
+    body: `
+## Why the Italian still wins club games
+
+The Italian (1.e4 e5 2.Nf3 Nc6 3.Bc4) develops fast, eyes f7, and avoids the Berlin endgame. At club level, **plans beat memorized trees**.
+
+## The two main branches
+
+- **Giuoco Piano** 3…Bc5 — fight for d4 with c3, or play a quiet Italian with d3.
+- **Two Knights** 3…Nf6 — accept a fight (4.Ng5) or stay solid with 4.d3.
+
+## Plans as White
+
+1. Castle, play c3 and d4 (or d3 then c3).
+2. Don’t rush Ng5 unless you know the Fried Liver.
+3. If Black plays …a6 and …Ba7, expand on the queenside or break with d4.
+
+## Plans as Black
+
+1. Challenge the center with …d6 and …Nf6.
+2. Meet c3-d4 with …exd4 and active pieces, not a passive retreat.
+3. Know one line vs 4.Ng5 — even if you decline the Fried Liver.
+
+## Practice loop
+
+Play the line vs a bot, then review. Scout opponents who always play 3.Bc4 and train a Twin.
+
+{{explorer}}
+
+Explore the live database from the starting position above, then drill the same line in Opening Trainer.
+`,
+  },
+  {
+    slug: "sicilian-defense-opening-guide",
+    title: "Sicilian Defense Guide: How Club Players Should Meet 1.e4 c5",
+    description:
+      "Practical Sicilian Defense guide — Open Sicilian vs anti-Sicilians, with a free explorer for move stats.",
+    date: "2026-08-02",
+    tags: ["Openings", "Guides"],
+    readMinutes: 8,
+    keywords: ["sicilian defense guide", "how to play the sicilian", "1.e4 c5 chess"],
+    embedExplorer: true,
+    explorerSans: ["e4", "c5"],
+    body: `
+## The idea
+
+1…c5 fights for d4 without committing the e-pawn. You get imbalanced positions and winning chances with Black — and more theory than a Caro-Kann.
+
+## If you are White
+
+- **Open Sicilian** 2.Nf3 and 3.d4 — most ambitious.
+- **Alapin** 2.c3 or **Rossolimo** 3.Bb5 — less theory, still bite.
+
+## If you are Black
+
+Pick **one** system: Najdorf, Dragon, Classical, or Taimanov. Mixing them in blitz is how ratings leak.
+
+## Club-level advice
+
+Don’t memorize 20 moves. Learn: pawn breaks (…d5 or …e5), where the king lives, and which piece recaptures on d4.
+
+{{explorer}}
+
+Filter the explorer by blitz and your rating band, then save a Twin of a Sicilian specialist.
+`,
+  },
+  {
+    slug: "ruy-lopez-opening-guide",
+    title: "Ruy Lopez Opening Guide: Main Ideas After 3.Bb5",
+    description:
+      "Ruy Lopez (Spanish) plans for White and Black — Morphy, Berlin, and Exchange — plus a live explorer.",
+    date: "2026-08-01",
+    tags: ["Openings", "Guides"],
+    readMinutes: 7,
+    keywords: ["ruy lopez guide", "spanish opening chess", "berlin defense chess"],
+    embedExplorer: true,
+    explorerSans: ["e4", "e5", "Nf3", "Nc6", "Bb5"],
+    body: `
+## Why masters love the Spanish
+
+3.Bb5 pressures e5 and prepares a long squeeze. You can play for a kingside attack **or** a better endgame.
+
+## Black’s big choices
+
+- **Morphy** 3…a6 4.Ba4 Nf6 — the main highway.
+- **Berlin** 3…Nf6 — solid, often ends in a queenless fight.
+- **Steinitz / Classical** — less theory, more cramped.
+
+## White’s plan in a sentence
+
+Castle, play c3 and d4, park a knight on f5 or a rook on e1, and don’t rush the bishop trade on c6 unless the structure favors you.
+
+{{explorer}}
+
+Use the explorer to see how often 3…a6 scores vs 3…Nf6 at your rating.
+`,
+  },
+  {
+    slug: "london-system-opening-guide",
+    title: "London System Guide: A Reliable 1.d4 Setup (and How to Fight It)",
+    description:
+      "London System ideas for White, and a practical Black toolkit — with statistical explorer attached.",
+    date: "2026-08-01",
+    tags: ["Openings", "Guides"],
+    readMinutes: 6,
+    keywords: ["london system chess guide", "how to play the london", "beat the london system"],
+    embedExplorer: true,
+    explorerSans: ["d4", "d5", "Bf4"],
+    body: `
+## The appeal
+
+Bf4, Nf3, e3, c3 — you can play the London against almost anything. That is also the trap: **same setup, different pawn breaks**.
+
+## White must know
+
+- When to play Ne5 and Qf3/h4 (attacking).
+- When to play c4 instead of c3 (more space).
+- Don’t auto-pilot if Black plays …c5 and …Qb6.
+
+## Black’s simple recipe
+
+Strike with …c5, develop the light-squared bishop before …e6, and don’t fear Bf4 — challenge it with …Nh5 or …Bd6 when safe.
+
+{{explorer}}
+
+Compare 2.Bf4 vs 2.Nf3 frequencies, then drill one Black line in Opening Trainer.
+`,
+  },
+  {
+    slug: "chess-rating-milestones-1200-to-1800",
+    title: "Chess Rating Milestones: What to Study from 1200 to 1800",
+    description:
+      "A free milestone guide — tactics, openings, and endgames that actually move ratings from 1200 through 1800.",
+    date: "2026-08-03",
+    tags: ["Improvement", "Guides"],
+    readMinutes: 7,
+    keywords: [
+      "how to get to 1400 chess",
+      "chess rating milestones",
+      "1200 to 1800 chess study plan",
+    ],
+    body: `
+## 1200–1400: stop hanging pieces
+
+- Puzzle Storm daily (10 minutes).
+- After every loss, run a free review and extract **one** hanging-piece lesson.
+- Openings: one line as White, two as Black. No repertoire bloat.
+
+## 1400–1600: calculation + conversion
+
+- Train **puzzles from your games** (blunders become tactics).
+- Learn rook endings (Lucena / Philidor ideas).
+- Scout weekend opponents; play a Twin Bot in their pet line.
+
+## 1600–1800: plans, not just tactics
+
+- Supercoach weakness dashboard: which phase leaks?
+- Explorer: what does 1800+ play in your main positions?
+- Keep a study of **your** critical moments, not random GM games.
+
+## The Aether loop
+
+Import → Review → Personal puzzles → Scout/Twin → Play. Repeat weekly. Ratings move when the loop is automatic, not when you buy another course.
+`,
+  },
+  {
+    slug: "aimchess-alternative-free",
+    title: "Aimchess Alternative: Free Weakness Dashboard Without a Subscription",
+    description:
+      "Aimchess sells personalized training. Aether builds the same loop from your games — mistakes become puzzles, Supercoach shows the leaks, all free.",
+    date: "2026-08-10",
+    tags: ["Guides", "Platforms"],
+    readMinutes: 6,
+    keywords: [
+      "aimchess alternative",
+      "aimchess vs aether",
+      "free chess weakness trainer",
+      "personalized chess training free",
+    ],
+    body: `
+## What Aimchess is good at
+
+Aimchess popularized **training from your own games**: detect leaks, serve puzzles, track a plan. That loop is right.
+
+## What you should not pay rent for
+
+If the data is *your* PGN, the plan should not expire with a card. Aether keeps the pipeline free:
+
+1. Import or play.
+2. Review grades every move.
+3. Blunders become **puzzles from your games**.
+4. Supercoach charts which phase leaks (opening, tactics, endgame).
+5. Scout + Twin so the next opponent is a rehearsal, not a surprise.
+
+## Honest gaps
+
+Aimchess has a long-running branded course catalog. Aether does not sell courses. Use Chessable or a coach if you want a authored MoveTrainer book — then review and scout here.
+
+## Try the free loop
+
+Open Supercoach after three reviewed games. The dashboard is the Aimchess-style “what to study today,” without a paywall on the diagnosis.
+`,
+  },
+  {
+    slug: "chessable-alternative-free",
+    title: "Chessable Alternative: Drill Openings Free (Then Check the Live Stats)",
+    description:
+      "Chessable MoveTrainer is excellent — and paid. Aether’s Opening Trainer + live explorer cover the free path: drill a line, then see how it scores at your rating.",
+    date: "2026-08-10",
+    tags: ["Openings", "Platforms"],
+    readMinutes: 6,
+    keywords: [
+      "chessable alternative",
+      "free opening trainer",
+      "movetrainer alternative",
+      "chessable vs aether",
+    ],
+    body: `
+## Chessable’s edge
+
+Spaced repetition on authored repertoires is still the gold standard for **remembering** a book. If you bought a course, keep it.
+
+## The free complementary stack
+
+Aether is the other half of opening work:
+
+- **Opening Trainer** — drill your own SAN lines, no course unlock.
+- **Explorer** — Lichess + masters stats, rating and time-control filters.
+- **Review** — see where you actually left book in real games.
+- **Twin Bot** — play the line against a human-style clone, not a perfect engine.
+
+## When to use which
+
+Buy Chessable when you want a titled author’s tree. Use Aether when you want to **test** that tree against live frequencies and your own games.
+
+## Start here
+
+Pick one opening guide on this blog (Italian, Sicilian, Ruy, London), walk the explorer, then save the line in Opening Trainer.
+`,
+  },
 ];
 
 export function getPost(slug: string) {
@@ -293,4 +551,18 @@ export function getPost(slug: string) {
 
 export function allPosts() {
   return [...POSTS].sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+export function relatedPosts(slug: string, n = 3) {
+  const post = getPost(slug);
+  const rest = allPosts().filter((p) => p.slug !== slug);
+  if (!post) return rest.slice(0, n);
+  return [...rest]
+    .sort((a, b) => {
+      const sa = a.tags.filter((t) => post.tags.includes(t)).length;
+      const sb = b.tags.filter((t) => post.tags.includes(t)).length;
+      if (sb !== sa) return sb - sa;
+      return a.date < b.date ? 1 : -1;
+    })
+    .slice(0, n);
 }

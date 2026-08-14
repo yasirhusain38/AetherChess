@@ -145,6 +145,8 @@ export default function SettingsPage() {
             ["coord", "Coordinates", settings.coord],
             ["autoQueen", "Auto-queen promotions", settings.autoQueen],
             ["animations", "Animations", settings.animations],
+            ["premove", "Premoves (play vs bot)", settings.premove],
+            ["moveConfirm", "Confirm each move", settings.moveConfirm],
           ] as const
         ).map(([key, label, value]) => (
           <label
@@ -163,6 +165,19 @@ export default function SettingsPage() {
             />
           </label>
         ))}
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-white/8 px-3 py-2.5 cursor-pointer hover:bg-white/[0.03]">
+          <span className="text-sm">Light appearance</span>
+          <input
+            type="checkbox"
+            checked={settings.colorScheme === "light"}
+            className="accent-emerald-500 h-4 w-4"
+            onChange={(e) => {
+              const next = e.target.checked ? "light" : "dark";
+              update({ colorScheme: next });
+              document.documentElement.setAttribute("data-theme", next);
+            }}
+          />
+        </label>
         <button
           type="button"
           className="btn btn-secondary !py-2"

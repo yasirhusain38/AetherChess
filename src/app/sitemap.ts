@@ -7,11 +7,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "",
     "/play",
     "/play/live",
+    "/play/daily",
     "/watch/live",
     "/scout",
+    "/scout/twins",
     "/analyze",
     "/review",
     "/train",
+    "/puzzles",
+    "/learn",
+    "/learn/endgames",
+    "/learn/courses",
+    "/news",
     "/profile",
     "/games",
     "/arena",
@@ -25,7 +32,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/tools/next-move",
     "/tools/elo-calculator",
     "/explore",
+    "/openings",
     "/blog",
+    "/compare",
     "/leaderboard",
     "/tournaments",
     "/studies",
@@ -40,7 +49,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${SITE_URL}${path}`,
     lastModified: now,
     changeFrequency: path === "" || path === "/blog" ? "weekly" : "monthly",
-    priority: path === "" ? 1 : path === "/scout" || path === "/play" ? 0.9 : 0.7,
+    priority:
+      path === ""
+        ? 1
+        : path === "/scout" || path === "/play"
+          ? 0.9
+          : path === "/compare" || path === "/blog"
+            ? 0.85
+            : 0.7,
   }));
 
   const blogEntries: MetadataRoute.Sitemap = allPosts().map((p) => ({

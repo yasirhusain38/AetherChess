@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
-import { Loader2, FlipHorizontal2, Share2 } from "lucide-react";
+import { Loader2, FlipHorizontal2, Share2, Copy, Check } from "lucide-react";
 import { useReviewStore } from "@/store/reviewStore";
 import { ReviewBoard, ReviewEvalBar } from "./ReviewBoard";
 import { MoveNavigator } from "./MoveNavigator";
@@ -39,7 +39,14 @@ const SHORT_DEMO = `[Event "Rated Blitz"]
 
 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 8. f3 Be7 9. Qd2 O-O 10. O-O-O Nbd7 11. g4 b5 12. g5 b4 13. Ne2 Ne8 14. f4 a5 15. f5 a4 16. fxe6 axb3 17. cxb3 fxe6 18. Kb1 Nc7 19. Ng3 d5 20. exd5 Nxd5 21. Bc4 Nxe3 22. Qxe3 Qc7 23. Bxe6+ Kh8 24. Nf5 Bc5 25. Qe4 Nf6 26. gxf6 Bxf5 27. Qxf5 gxf6 28. Rhg1 Rad8 29. Rxd8 Rxd8 30. Qg6 1-0`;
 
-export function GameReview({ initialPgn }: { initialPgn?: string }) {
+export function GameReview({
+  initialPgn,
+  initialPly,
+}: {
+  initialPgn?: string;
+  /** Jump to this ply after analysis (1-based move index after move) */
+  initialPly?: number;
+}) {
   const status = useReviewStore((s) => s.status);
   const progress = useReviewStore((s) => s.progress);
   const progressMsg = useReviewStore((s) => s.progressMsg);
@@ -67,6 +74,14 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
     }
   }, [initialPgn, loadPgnAndAnalyze]);
 
+  // Deep-link to a key moment after analysis finishes
+  useEffect(() => {
+    if (status !== "ready" || !result || initialPly == null) return;
+    const ply = Math.min(result.moves.length, Math.max(0, initialPly));
+    setCursor(ply);
+    setTab("analysis");
+  }, [status, result, initialPly, setCursor, setTab]);
+
   useChessHotkeys({
     enabled: status === "ready",
     onLeft: () => useReviewStore.getState().step(-1),
@@ -85,6 +100,18 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
   const arrows = arrowsAtCursor();
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [copiedPgn, setCopiedPgn] = useState(false);
+
+  const copyPgn = async () => {
+    if (!result?.pgn) return;
+    try {
+      await navigator.clipboard.writeText(result.pgn);
+      setCopiedPgn(true);
+      window.setTimeout(() => setCopiedPgn(false), 1600);
+    } catch {
+      /* */
+    }
+  };
 
   const shareAnalysis = async () => {
     if (!result) return;
@@ -182,6 +209,14 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
             {result.white.name}{" "}
             <span className="text-[var(--text-dim)] font-normal">vs</span> {result.black.name}
           </h1>
+          <p className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
+            {result.eco ? `${result.eco} · ` : ""}
+            {result.openingName}
+            {" · "}
+            {result.result}
+            {" · "}
+            Acc {result.white.accuracy.toFixed(0)}% / {result.black.accuracy.toFixed(0)}%
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -198,6 +233,15 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
           <button
             type="button"
             className="btn btn-secondary !text-xs !py-1.5"
+            onClick={() => void copyPgn()}
+            aria-label="Copy PGN"
+          >
+            {copiedPgn ? <Check size={14} /> : <Copy size={14} />}
+            {copiedPgn ? "Copied" : "PGN"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs !py-1.5"
             disabled={sharing}
             onClick={() => void shareAnalysis()}
           >
@@ -207,9 +251,61 @@ export function GameReview({ initialPgn }: { initialPgn?: string }) {
           <button
             type="button"
             className="btn btn-ghost !text-xs !py-1.5"
+            onClick={() => {
+              const c = document.createElement("canvas");
+              c.width = 900;
+              c.height = 460;
+              const ctx = c.getContext("2d");
+              if (!ctx) return;
+              ctx.fillStyle = "#0d1117";
+              ctx.fillRect(0, 0, 900, 460);
+              ctx.fillStyle = "#81b64c";
+              ctx.font = "700 22px system-ui,sans-serif";
+              ctx.fillText("AETHER  ·  SIGMA / CLOWN", 36, 48);
+              ctx.fillStyle = "#f0f3f6";
+              ctx.font = "600 28px system-ui,sans-serif";
+              ctx.fillText(`${result.white.name}  vs  ${result.black.name}`, 36, 96);
+              ctx.fillStyle = "#a0a8b3";
+              ctx.font = "16px ui-monospace,monospace";
+              ctx.fillText(
+                `${result.result}  ·  Acc ${result.white.accuracy.toFixed(0)}% / ${result.black.accuracy.toFixed(0)}%`,
+                36,
+                128,
+              );
+              ctx.fillText(result.openingName.slice(0, 64), 36, 154);
+              const grades: { k: string; n: number }[] = [
+                { k: "Sigma", n: result.white.counts.sigma ?? 0 },
+                { k: "Clown", n: result.white.counts.clown ?? 0 },
+                { k: "Best", n: result.white.counts.best ?? 0 },
+                { k: "Mistake", n: result.white.counts.mistake ?? 0 },
+              ];
+              grades.forEach((g, i) => {
+                ctx.fillStyle = "#161b22";
+                ctx.fillRect(36 + i * 210, 200, 190, 120);
+                ctx.fillStyle = "#81b64c";
+                ctx.font = "700 36px ui-monospace,monospace";
+                ctx.fillText(String(g.n), 52 + i * 210, 270);
+                ctx.fillStyle = "#8b949e";
+                ctx.font = "14px system-ui,sans-serif";
+                ctx.fillText(g.k, 52 + i * 210, 298);
+              });
+              ctx.fillStyle = "#8b949e";
+              ctx.font = "13px system-ui,sans-serif";
+              ctx.fillText("Free unlimited review on aether-chess.vercel.app", 36, 420);
+              const a = document.createElement("a");
+              a.href = c.toDataURL("image/png");
+              a.download = "aether-review.png";
+              a.click();
+            }}
+          >
+            Card PNG
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost !text-xs !py-1.5"
             onClick={() => useReviewStore.getState().reset()}
           >
-            New game
+            New
           </button>
         </div>
       </div>
@@ -346,17 +442,20 @@ function IdleReview({
         />
         <div className="flex flex-wrap gap-2 items-center">
           <span className="text-xs text-[var(--text-dim)]">Depth</span>
-          {[12, 14, 16, 18].map((d) => (
+          {[8, 12, 14, 16, 18].map((d) => (
             <button
               key={d}
               type="button"
               className={cn("chip", depth === d && "chip-active")}
               onClick={() => setDepth(d)}
             >
-              {d}
+              {d === 8 ? "Blunder check" : d}
             </button>
           ))}
         </div>
+        <p className="text-[11px] text-[var(--text-dim)]">
+          Blunder check (8) scans fast. 14+ is a full Sigma→Clown report.
+        </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

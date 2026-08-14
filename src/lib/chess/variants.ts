@@ -8,7 +8,9 @@ export type GameVariant =
   | "kingofthehill"
   | "atomic"
   | "horde"
-  | "crazyhouse";
+  | "crazyhouse"
+  | "racingkings"
+  | "antichess";
 
 export type PocketPiece = "p" | "n" | "b" | "r" | "q";
 export type Pocket = Record<PocketPiece, number>;
@@ -52,6 +54,16 @@ export const VARIANT_META: Record<
     short: "ZH",
     blurb: "Captured pieces join your pocket — drop them back on empty squares.",
   },
+  racingkings: {
+    label: "Racing Kings",
+    short: "Race",
+    blurb: "First king to the 8th rank wins. No opening book.",
+  },
+  antichess: {
+    label: "Antichess",
+    short: "Lose",
+    blurb: "Captures are forced. Lose all your pieces — or get stalemated — to win.",
+  },
 };
 
 function emptyPocket(): Pocket {
@@ -71,8 +83,10 @@ export interface VariantState {
 export function startFenForVariant(variant: GameVariant): string {
   if (variant === "chess960") return safeChess960Fen();
   if (variant === "horde") {
-    // Standard Lichess-style horde (simplified common setup)
     return "rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1";
+  }
+  if (variant === "racingkings") {
+    return "8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1";
   }
   return new Chess().fen();
 }
@@ -149,6 +163,19 @@ export function playVariantMove(
 ): VariantMoveResult {
   const chess = new Chess(fen);
   const mover = chess.turn();
+
+  if (state.variant === "antichess") {
+    const all = chess.moves({ verbose: true });
+    const caps = all.filter((m) => m.captured);
+    const pool = caps.length ? caps : all;
+    const allowed = pool.some(
+      (m) => m.from === move.from && m.to === move.to,
+    );
+    if (!allowed) {
+      return { ok: false, fen, san: "", from: move.from, to: move.to, state };
+    }
+  }
+
   let moved: Move | null = null;
   try {
     moved = chess.move({
@@ -236,6 +263,67 @@ export function playVariantMove(
         result: mover === "w" ? "1-0" : "0-1",
       };
     }
+  }
+
+  // --- Racing Kings: first king to 8th rank ---
+  if (state.variant === "racingkings") {
+    const ksq = kingSquare(chess, mover);
+    if (ksq && ksq.endsWith("8")) {
+      return {
+        ok: true,
+        fen: chess.fen(),
+        san: moved.san,
+        from: moved.from,
+        to: moved.to,
+        state: next,
+        ended: `${mover === "w" ? "White" : "Black"} wins the race!`,
+        result: mover === "w" ? "1-0" : "0-1",
+      };
+    }
+  }
+
+  // --- Antichess: empty army or no legal (forced) moves = win ---
+  if (state.variant === "antichess") {
+    const enemy: "w" | "b" = mover === "w" ? "b" : "w";
+    const enemyPieces = chess
+      .board()
+      .flat()
+      .filter((p) => p && p.color === enemy);
+    if (enemyPieces.length === 0) {
+      return {
+        ok: true,
+        fen: chess.fen(),
+        san: moved.san,
+        from: moved.from,
+        to: moved.to,
+        state: next,
+        ended: `${mover === "w" ? "White" : "Black"} takes the last piece — antichess win!`,
+        result: mover === "w" ? "1-0" : "0-1",
+      };
+    }
+    const replies = chess.moves({ verbose: true });
+    const replyCaps = replies.filter((m) => m.captured);
+    const legal = replyCaps.length ? replyCaps : replies;
+    if (legal.length === 0) {
+      return {
+        ok: true,
+        fen: chess.fen(),
+        san: moved.san,
+        from: moved.from,
+        to: moved.to,
+        state: next,
+        ended: `${enemy === "w" ? "White" : "Black"} has no moves — antichess win for ${mover === "w" ? "White" : "Black"}!`,
+        result: mover === "w" ? "1-0" : "0-1",
+      };
+    }
+    return {
+      ok: true,
+      fen: chess.fen(),
+      san: moved.san,
+      from: moved.from,
+      to: moved.to,
+      state: next,
+    };
   }
 
   // --- King of the Hill ---
@@ -468,6 +556,12 @@ export function variantStatusLine(state: VariantState): string {
   }
   if (state.variant === "chess960") {
     return "Chess960 starting position";
+  }
+  if (state.variant === "racingkings") {
+    return "Race — first king to the 8th rank wins";
+  }
+  if (state.variant === "antichess") {
+    return "Antichess — captures forced · lose your army to win";
   }
   if (state.variant === "crazyhouse") {
     const fmt = (p: Pocket) =>

@@ -69,13 +69,16 @@ export type PieceType = "p" | "n" | "b" | "r" | "q" | "k";
 
 export type TimeControlId =
   | "1+0"
+  | "2+1"
   | "3+0"
   | "3+2"
   | "5+0"
   | "10+0"
   | "15+10"
   | "30+0"
-  | "unlimited";
+  | "60+0"
+  | "unlimited"
+  | (string & {});
 
 export interface TimeControl {
   id: TimeControlId;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Copy, Flag, Loader2, Swords, Users, Wifi, Zap } from "lucide-react";
 import { ChessBoard } from "@/components/chess/ChessBoard";
+import { LiveScoutBriefing } from "@/components/play/LiveScoutBriefing";
 import { useSettings } from "@/lib/hooks/useSettings";
 import {
   applyGameResult,
@@ -30,6 +31,7 @@ type Room = {
   rated?: boolean;
   rev?: number;
   spectators?: { id: string }[];
+  variant?: string;
 };
 
 type OpenRoom = {
@@ -39,18 +41,30 @@ type OpenRoom = {
   timeControl: string;
   rating: number;
   rated?: boolean;
+  variant?: string;
 };
 
 const TIME_CONTROLS = [
   { id: "1+0", label: "1+0", cat: "Bullet" },
+  { id: "2+1", label: "2+1", cat: "Bullet" },
   { id: "3+0", label: "3+0", cat: "Blitz" },
   { id: "3+2", label: "3+2", cat: "Blitz" },
   { id: "5+0", label: "5+0", cat: "Blitz" },
   { id: "10+0", label: "10+0", cat: "Rapid" },
   { id: "15+10", label: "15+10", cat: "Rapid" },
   { id: "30+0", label: "30+0", cat: "Classical" },
+  { id: "60+0", label: "60+0", cat: "Classical" },
   { id: "unlimited", label: "∞ Unlimited", cat: "Casual" },
+  { id: "1d", label: "1 day", cat: "Daily" },
+  { id: "3d", label: "3 days", cat: "Daily" },
 ];
+
+const VARIANTS = [
+  { id: "standard", label: "Standard" },
+  { id: "chess960", label: "Chess960" },
+  { id: "crazyhouse", label: "Crazyhouse" },
+  { id: "kingofthehill", label: "KOTH" },
+] as const;
 
 export default function LivePlayPage() {
   const { settings } = useSettings();
@@ -62,6 +76,7 @@ export default function LivePlayPage() {
   const [openRooms, setOpenRooms] = useState<OpenRoom[]>([]);
   const [busy, setBusy] = useState(false);
   const [tc, setTc] = useState("5+0");
+  const [variant, setVariant] = useState<(typeof VARIANTS)[number]["id"]>("standard");
   const [rated, setRated] = useState(true);
   const [isPublic, setIsPublic] = useState(true);
   const [queueId, setQueueId] = useState<string | null>(null);
@@ -72,6 +87,7 @@ export default function LivePlayPage() {
   const lastMoveCount = useRef(0);
   const revRef = useRef(0);
   const ratedApplied = useRef(false);
+  const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
 
   const myColor = useMemo(() => {
     if (!room || !playerId) return null;
@@ -204,6 +220,7 @@ export default function LivePlayPage() {
           timeControl: tc,
           rated,
           public: isPublic,
+          variant,
         }),
       });
       const d = await r.json();
@@ -445,10 +462,13 @@ export default function LivePlayPage() {
             Real-time games
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1 max-w-xl">
-            Matchmaking · multiple time controls · rated Glicko · public boards for spectators.
+            Matchmaking · live + daily · Chess960 / Crazyhouse / KOTH · rated Glicko.
           </p>
         </div>
         <div className="flex gap-2">
+          <Link href="/play/daily" className="btn btn-secondary !py-2">
+            Daily inbox
+          </Link>
           <Link href="/watch/live" className="btn btn-secondary !py-2">
             Spectate
           </Link>
@@ -488,6 +508,22 @@ export default function LivePlayPage() {
                 Your {categoryFromTimeControl(tc)} rating:{" "}
                 <span className="font-mono text-amber-400">{formatRating(myRating)}</span>
               </p>
+            </div>
+
+            <div>
+              <div className="section-title mb-2">Variant</div>
+              <div className="flex flex-wrap gap-2">
+                {VARIANTS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={cn("chip", variant === v.id && "chip-active")}
+                    onClick={() => setVariant(v.id)}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-3 text-sm">
@@ -577,7 +613,39 @@ export default function LivePlayPage() {
 
           <div className="panel p-5 space-y-3">
             <div className="section-title flex items-center gap-2">
-              <Users size={12} /> Open rooms
+              <Users size={12} /> Seek graph
+            </div>
+            <div className="relative h-36 rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
+              <span className="absolute left-2 top-1 text-[9px] uppercase text-[var(--text-dim)]">
+                higher rated
+              </span>
+              <span className="absolute left-2 bottom-1 text-[9px] uppercase text-[var(--text-dim)]">
+                lower rated
+              </span>
+              {openRooms.map((r, i) => {
+                const y = Math.min(86, Math.max(8, 100 - (r.rating - 800) / 18));
+                const x = 8 + (i % 8) * 11;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    title={`${r.host} ${r.timeControl} ${r.rating}`}
+                    onClick={() => void join(r.code)}
+                    className="absolute h-6 px-1.5 rounded-md bg-emerald-500/30 text-[10px] font-mono hover:bg-emerald-400/50"
+                    style={{ left: `${x}%`, top: `${y}%` }}
+                  >
+                    {r.timeControl}
+                  </button>
+                );
+              })}
+              {openRooms.length === 0 && (
+                <p className="absolute inset-0 grid place-items-center text-xs text-[var(--text-dim)]">
+                  Empty board — create a seek
+                </p>
+              )}
+            </div>
+            <div className="section-title flex items-center gap-2">
+              Open rooms
             </div>
             {openRooms.length === 0 && (
               <p className="text-sm text-[var(--text-dim)]">
@@ -661,11 +729,22 @@ export default function LivePlayPage() {
             </button>
             <p className="text-xs text-[var(--text-dim)]">
               {room.timeControl}
-              {room.rated ? " · rated" : " · casual"} · You are{" "}
+              {room.rated ? " · rated" : " · casual"}
+              {room.variant && room.variant !== "standard" ? ` · ${room.variant}` : ""} · You are{" "}
               <strong className="text-white">
                 {myColor === "w" ? "White" : myColor === "b" ? "Black" : "…"}
               </strong>
             </p>
+            <LiveScoutBriefing
+              opponentName={
+                myColor === "w"
+                  ? room.black?.name || "Waiting…"
+                  : myColor === "b"
+                    ? room.white?.name || "Waiting…"
+                    : room.black?.name || room.white?.name || "Waiting…"
+              }
+              myColor={myColor}
+            />
             <p className="text-xs text-[var(--text-dim)] flex items-center gap-1">
               <Users size={12} /> {specCount} spectator{specCount === 1 ? "" : "s"}
             </p>

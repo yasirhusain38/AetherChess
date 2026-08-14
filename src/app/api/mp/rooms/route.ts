@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       baseMs?: number;
       rated?: boolean;
       public?: boolean;
-      variant?: "standard" | "chess960";
+      variant?: "standard" | "chess960" | "crazyhouse" | "kingofthehill";
     };
     const { room, playerId } = await createRoom({
       name: body.name || "Player",

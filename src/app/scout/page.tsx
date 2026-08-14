@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -34,6 +34,7 @@ import { SeverityBadge, StatBar } from "@/components/ui/StatBar";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { trackScout } from "@/lib/engagement";
 import { bumpStats, saveGame } from "@/lib/storage";
+import { upsertTwin } from "@/lib/twin/ladder";
 import { cn } from "@/lib/utils";
 
 type SourceMode = "chesscom" | "lichess" | "auto" | "demo";
@@ -53,6 +54,7 @@ export default function ScoutPage() {
   const [meta, setMeta] = useState<string>("");
   const [sharing, setSharing] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [bootstrapped, setBootstrapped] = useState(false);
 
   const shareCard = async () => {
     if (!report) return;
@@ -276,6 +278,19 @@ export default function ScoutPage() {
     }
   };
 
+  useEffect(() => {
+    if (bootstrapped) return;
+    const params = new URLSearchParams(window.location.search);
+    const name = (params.get("q") || params.get("u") || "").trim();
+    setBootstrapped(true);
+    if (name) {
+      setQuery(name);
+      void runScout(name);
+    }
+    // Prefill once from public-profile / share links
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrapped]);
+
   const twinHref = useMemo(() => {
     if (!report) return "/play";
     const rep = encodeURIComponent(report.twinRepertoire.join("|"));
@@ -305,10 +320,11 @@ export default function ScoutPage() {
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-1 max-w-2xl">
           Type any <strong>Chess.com</strong> username → live games →{" "}
-          <strong className="text-amber-400">Ultra-Deep Oracle dossier</strong> (beyond Chess Stalker:
-          piece DNA, conversion physics, nemesis graphs, rematch curse, clock autopsy, ECO clusters,
-          trap maps, battle plan) + Twin Bot.
+          <strong className="text-amber-400">Ultra-Deep Oracle dossier</strong> + Twin Bot.
         </p>
+        <Link href="/scout/twins" className="text-xs text-amber-400 hover:underline inline-block mt-1">
+          Open Twin Bot ladder →
+        </Link>
       </div>
 
       <div className="panel p-4 sm:p-5 space-y-4">
@@ -474,7 +490,18 @@ export default function ScoutPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
-                <Link href={twinHref} className="btn btn-primary">
+                <Link
+                  href={twinHref}
+                  className="btn btn-primary"
+                  onClick={() =>
+                    report &&
+                    upsertTwin({
+                      name: report.username,
+                      repertoire: report.twinRepertoire,
+                      rating: report.ratings.blitz,
+                    })
+                  }
+                >
                   <Bot size={16} />
                   Train Twin Bot
                 </Link>
@@ -598,7 +625,18 @@ export default function ScoutPage() {
                       <p className="text-xs text-[var(--text-muted)]">{w.detail}</p>
                     </div>
                   ))}
-                  <Link href={twinHref} className="btn btn-primary w-full">
+                  <Link
+                    href={twinHref}
+                    className="btn btn-primary w-full"
+                    onClick={() =>
+                      report &&
+                      upsertTwin({
+                        name: report.username,
+                        repertoire: report.twinRepertoire,
+                        rating: report.ratings.blitz,
+                      })
+                    }
+                  >
                     <Bot size={16} /> Twin Bot
                   </Link>
                 </div>

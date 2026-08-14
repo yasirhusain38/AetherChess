@@ -3,9 +3,17 @@ import path from "path";
 import { Chess } from "chess.js";
 import { randomBytes } from "crypto";
 import { applyGlicko2, type GlickoPlayer } from "@/lib/chess/glicko2";
+import { startFenForVariant, type GameVariant } from "@/lib/chess/variants";
 
 export type RoomStatus = "waiting" | "playing" | "ended";
-export type MpVariant = "standard" | "chess960";
+export type MpVariant = Extract<
+  GameVariant,
+  "standard" | "chess960" | "crazyhouse" | "kingofthehill"
+>;
+
+export function isDailyTc(tc: string) {
+  return tc === "daily" || tc.endsWith("d") || tc === "1d" || tc === "3d";
+}
 
 export interface MpPlayer {
   id: string;
@@ -136,8 +144,8 @@ function parseIncMs(tc: string) {
 
 function applyClock(room: MpRoom): MpRoom {
   if (room.status !== "playing") return room;
-  // Unlimited: never flag on time
-  if (room.timeControl === "unlimited") {
+  // Unlimited / correspondence: no live flag
+  if (room.timeControl === "unlimited" || isDailyTc(room.timeControl)) {
     room.lastTick = Date.now();
     return room;
   }
@@ -189,11 +197,18 @@ export async function createRoom(opts: {
     rating: opts.rating ?? 1200,
     rd: 80,
   };
+  const variant = opts.variant ?? "standard";
+  let startFen = new Chess().fen();
+  try {
+    startFen = startFenForVariant(variant);
+  } catch {
+    /* standard */
+  }
   const room: MpRoom = {
     id,
     code,
     status: "waiting",
-    fen: new Chess().fen(),
+    fen: startFen,
     pgnMoves: [],
     white: host,
     black: null,
@@ -208,7 +223,7 @@ export async function createRoom(opts: {
     updatedAt: Date.now(),
     rated: opts.rated ?? true,
     public: opts.public ?? true,
-    variant: opts.variant ?? "standard",
+    variant,
     spectators: [],
     rev: 1,
   };
@@ -422,6 +437,48 @@ export async function listOpenRooms() {
       rating: r.white?.rating || r.black?.rating || 1200,
       rated: r.rated,
       public: r.public !== false,
+      variant: r.variant || "standard",
+    }));
+}
+
+/** Correspondence / daily games for a player (multi-game inbox). */
+export async function listCorrespondence(playerId: string) {
+  const store = await read();
+  return Object.values(store.rooms)
+    .filter((r) => {
+      const mine = r.white?.id === playerId || r.black?.id === playerId;
+      if (!mine) return false;
+      if (r.status === "ended") return false;
+      return isDailyTc(r.timeControl);
+    })
+    .sort((a, b) => {
+      const aTurn =
+        (a.turn === "w" && a.white?.id === playerId) ||
+        (a.turn === "b" && a.black?.id === playerId)
+          ? 0
+          : 1;
+      const bTurn =
+        (b.turn === "w" && b.white?.id === playerId) ||
+        (b.turn === "b" && b.black?.id === playerId)
+          ? 0
+          : 1;
+      return aTurn - bTurn || b.updatedAt - a.updatedAt;
+    })
+    .map((r) => ({
+      id: r.id,
+      code: r.code,
+      status: r.status,
+      timeControl: r.timeControl,
+      variant: r.variant || "standard",
+      white: r.white?.name || "White",
+      black: r.black?.name || "Waiting…",
+      turn: r.turn,
+      yourTurn:
+        r.status === "playing" &&
+        ((r.turn === "w" && r.white?.id === playerId) ||
+          (r.turn === "b" && r.black?.id === playerId)),
+      fen: r.fen,
+      ply: r.pgnMoves.length,
     }));
 }
 

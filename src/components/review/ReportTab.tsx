@@ -93,6 +93,43 @@ export function ReportTab({
         <PhaseRow label="Endgame" w={result.white.endgame.accuracy} b={result.black.endgame.accuracy} />
       </div>
 
+      {/* Critical moments — competitor parity */}
+      {(() => {
+        const critical = result.moves
+          .filter(
+            (m) =>
+              m.grade === "clown" ||
+              m.grade === "miss" ||
+              m.grade === "mistake" ||
+              m.grade === "sigma" ||
+              m.grade === "awesome",
+          )
+          .slice(0, 5);
+        if (!critical.length) return null;
+        return (
+          <div className="rounded-xl border border-white/[0.07] bg-[#0f1318] p-3 space-y-2">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--text-dim)] font-semibold">
+              Critical moments
+            </div>
+            <ul className="space-y-1">
+              {critical.map((m) => (
+                <li
+                  key={m.ply}
+                  className="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)]"
+                >
+                  <GradeGlyph grade={m.grade} size={18} />
+                  <span className="text-white">
+                    {Math.floor(m.ply / 2) + 1}
+                    {m.color === "w" ? "." : "..."} {m.san}
+                  </span>
+                  <span className="truncate">{gradeLabel(m.grade)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {/* Coach */}
       <div className="rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 to-transparent p-4 flex gap-3">
         <KnightMark className="w-16 h-16 shrink-0 !rounded-xl" />

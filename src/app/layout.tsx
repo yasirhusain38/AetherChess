@@ -89,6 +89,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-full">
         <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("aether.settings.v1");if(t){var s=JSON.parse(t);if(s.colorScheme==="light")document.documentElement.setAttribute("data-theme","light")}}catch(e){}`,
+          }}
+        />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }}
         />

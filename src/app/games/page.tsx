@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Database, Search } from "lucide-react";
 import { listGames, type SavedGame } from "@/lib/storage";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
+import { useSettings } from "@/lib/hooks/useSettings";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "win" | "loss" | "draw" | "bot" | "live" | "import";
@@ -21,8 +22,44 @@ function classify(g: SavedGame): "win" | "loss" | "draw" | "unknown" {
 
 export default function GamesDatabasePage() {
   const epoch = useStorageEpoch();
+  const { settings } = useSettings();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [pubBusy, setPubBusy] = useState<string | null>(null);
+  const [pubMsg, setPubMsg] = useState<string | null>(null);
+
+  const publishGame = async (g: SavedGame) => {
+    setPubBusy(g.id);
+    setPubMsg(null);
+    try {
+      const r = await fetch("/api/social/public", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: settings.displayName || "Player",
+          games: [
+            {
+              white: g.white,
+              black: g.black,
+              result: g.result,
+              pgn: g.pgn,
+              timeControl: g.timeControl,
+              createdAt: g.createdAt,
+            },
+          ],
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Publish failed");
+      if (d.profile?.slug) localStorage.setItem("aether.publicSlug", d.profile.slug);
+      const gid = d.games?.[0]?.id as string | undefined;
+      setPubMsg(gid ? `Published /g/${gid}` : `Published profile ${d.url}`);
+    } catch (e) {
+      setPubMsg(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setPubBusy(null);
+    }
+  };
 
   const games = useMemo(() => {
     void epoch;
@@ -54,8 +91,19 @@ export default function GamesDatabasePage() {
           Game database
         </h1>
         <p className="text-sm text-[var(--text-muted)] mt-1">
-          Search your local games — open any result in Game Review.
+          Search your local games — open any result in Game Review, or publish a public archive URL.
         </p>
+        {pubMsg && (
+          <p className="text-sm text-amber-300 mt-2">
+            {pubMsg.startsWith("Published /g/") ? (
+              <Link href={pubMsg.replace("Published ", "")} className="underline">
+                {pubMsg}
+              </Link>
+            ) : (
+              pubMsg
+            )}
+          </p>
+        )}
       </div>
 
       <div className="panel p-4 space-y-3">
@@ -131,6 +179,14 @@ export default function GamesDatabasePage() {
               <Link href={`/review?game=${g.id}`} className="btn btn-secondary !py-1.5 !text-xs">
                 Review
               </Link>
+              <button
+                type="button"
+                className="btn btn-ghost !py-1.5 !text-xs"
+                disabled={pubBusy === g.id}
+                onClick={() => void publishGame(g)}
+              >
+                {pubBusy === g.id ? "…" : "Publish"}
+              </button>
             </div>
           </li>
         ))}

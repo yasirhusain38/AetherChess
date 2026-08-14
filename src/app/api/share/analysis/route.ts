@@ -13,7 +13,7 @@ export async function POST(req: Request) {
       result: body.result,
       author: body.author,
     });
-    return NextResponse.json({ id: row.id, url: `/a/${row.id}` });
+    return NextResponse.json({ id: row.id, url: `/g/${row.id}`, legacyUrl: `/a/${row.id}` });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Share failed" },

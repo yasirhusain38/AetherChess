@@ -94,6 +94,29 @@ export function webSiteJsonLd() {
   };
 }
 
+export function breadcrumbJsonLd(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((it, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: it.name,
+      item: `${SITE_URL}${it.path}`,
+    })),
+  };
+}
+
+export function personJsonLd(opts: { name: string; path: string; description: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: opts.name,
+    url: `${SITE_URL}${opts.path}`,
+    description: opts.description,
+  };
+}
+
 export function articleJsonLd(opts: {
   title: string;
   description: string;

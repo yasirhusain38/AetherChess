@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Medal, Swords, Crosshair, Flame, User } from "lucide-react";
 import { getRatings, type TcCategory } from "@/lib/chess/rating";
@@ -9,12 +9,64 @@ import { getStats, listGames } from "@/lib/storage";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { formatRating } from "@/lib/utils";
+import { loadPuzzleRating } from "@/lib/personal/mistakePuzzles";
+import { RatingHistoryChart } from "@/components/profile/RatingHistoryChart";
+import { cn } from "@/lib/utils";
 
-const CATS: TcCategory[] = ["bullet", "blitz", "rapid", "classical"];
+const CATS: TcCategory[] = ["bullet", "blitz", "rapid", "classical", "daily"];
 
 export default function ProfilePage() {
   const { settings } = useSettings();
   const epoch = useStorageEpoch();
+  const [chartCat, setChartCat] = useState<TcCategory | "puzzles" | "all">("all");
+  const [pubMsg, setPubMsg] = useState<string | null>(null);
+  const [pubBusy, setPubBusy] = useState(false);
+  const [publicSlug, setPublicSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPublicSlug(localStorage.getItem("aether.publicSlug"));
+  }, []);
+
+  const publishPublic = async () => {
+    setPubBusy(true);
+    setPubMsg(null);
+    try {
+      const r = await fetch("/api/social/public", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          ratings: {
+            bullet: data.ratings.bullet.rating,
+            blitz: data.ratings.blitz.rating,
+            rapid: data.ratings.rapid.rating,
+            classical: data.ratings.classical.rating,
+            daily: data.ratings.daily.rating,
+            puzzles: data.puzzle.rating,
+          },
+          games: data.games.slice(0, 12).map((g) => ({
+            white: g.white,
+            black: g.black,
+            result: g.result,
+            pgn: g.pgn,
+            timeControl: g.timeControl,
+            createdAt: g.createdAt,
+          })),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Publish failed");
+      if (d.profile?.slug) {
+        localStorage.setItem("aether.publicSlug", d.profile.slug);
+        setPublicSlug(d.profile.slug);
+      }
+      setPubMsg(`Public page: ${d.url}`);
+    } catch (e) {
+      setPubMsg(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setPubBusy(false);
+    }
+  };
 
   const data = useMemo(() => {
     void epoch;
@@ -24,6 +76,7 @@ export default function ProfilePage() {
         eng: loadEngagement(),
         stats: getStats(),
         games: [] as ReturnType<typeof listGames>,
+        puzzle: loadPuzzleRating(),
       };
     }
     return {
@@ -31,6 +84,7 @@ export default function ProfilePage() {
       eng: loadEngagement(),
       stats: getStats(),
       games: listGames().slice(0, 12),
+      puzzle: loadPuzzleRating(),
     };
   }, [epoch]);
 
@@ -59,8 +113,31 @@ export default function ProfilePage() {
           <Link href="/settings" className="btn btn-ghost !text-sm">
             Settings
           </Link>
+          <button
+            type="button"
+            className="btn btn-primary !text-sm"
+            disabled={pubBusy}
+            onClick={() => void publishPublic()}
+          >
+            Publish public profile
+          </button>
         </div>
       </div>
+      {(pubMsg || publicSlug) && (
+        <p className="text-sm text-amber-300">
+          {pubMsg?.startsWith("Public") ? (
+            <Link href={pubMsg.replace("Public page: ", "")} className="underline">
+              {pubMsg}
+            </Link>
+          ) : pubMsg ? (
+            pubMsg
+          ) : publicSlug ? (
+            <Link href={`/u/${publicSlug}`} className="underline">
+              Public page: /u/{publicSlug}
+            </Link>
+          ) : null}
+        </p>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Stat label="XP" value={String(data.eng.xp)} />
@@ -75,11 +152,19 @@ export default function ProfilePage() {
 
       <div className="panel p-5 space-y-3">
         <div className="section-title">Ratings (Glicko-lite)</div>
-        <div className="grid sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {CATS.map((c) => {
             const r = data.ratings[c];
             return (
-              <div key={c} className="glass rounded-xl p-3 text-center">
+              <button
+                key={c}
+                type="button"
+                className={cn(
+                  "glass rounded-xl p-3 text-center",
+                  chartCat === c && "ring-1 ring-emerald-400/50",
+                )}
+                onClick={() => setChartCat(c)}
+              >
                 <div className="text-[10px] uppercase text-[var(--text-dim)]">{c}</div>
                 <div className="text-xl font-mono font-semibold text-emerald-300">
                   {formatRating(r.rating)}
@@ -87,10 +172,34 @@ export default function ProfilePage() {
                 <div className="text-[10px] text-[var(--text-dim)]">
                   peak {formatRating(r.peak)} · {r.games}g
                 </div>
-              </div>
+              </button>
             );
           })}
+          <button
+            type="button"
+            className={cn(
+              "glass rounded-xl p-3 text-center",
+              chartCat === "puzzles" && "ring-1 ring-emerald-400/50",
+            )}
+            onClick={() => setChartCat("puzzles")}
+          >
+            <div className="text-[10px] uppercase text-[var(--text-dim)]">puzzles</div>
+            <div className="text-xl font-mono font-semibold text-emerald-300">
+              {formatRating(data.puzzle.rating)}
+            </div>
+            <div className="text-[10px] text-[var(--text-dim)]">{data.puzzle.games}g</div>
+          </button>
         </div>
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          <button
+            type="button"
+            className={cn("chip !text-xs", chartCat === "all" && "chip-active")}
+            onClick={() => setChartCat("all")}
+          >
+            All formats
+          </button>
+        </div>
+        <RatingHistoryChart bag={data.ratings} puzzle={data.puzzle} active={chartCat} />
       </div>
 
       <div className="panel p-5 space-y-3">

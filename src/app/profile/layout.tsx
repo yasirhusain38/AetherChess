@@ -3,7 +3,7 @@ import { pageMeta } from "@/lib/seo";
 export const metadata = pageMeta({
   title: "Your Chess Profile & Stats",
   description:
-    "Track XP, streaks, games played, puzzle scores, and ratings across bullet, blitz, rapid, and classical.",
+    "Track XP, streaks, games played, puzzle scores, and rating-over-time graphs across bullet, blitz, rapid, classical, daily, and puzzles.",
   path: "/profile",
   keywords: ["chess profile", "chess stats tracker", "chess rating history"],
 });

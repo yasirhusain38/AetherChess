@@ -35,7 +35,11 @@ export function PostGameEmotion({
       }
     >
       <div className="font-semibold text-sm flex items-center gap-2">
-        {won ? <Sparkles size={16} className="text-emerald-300" /> : <Flame size={16} className="text-amber-300" />}
+        {won ? (
+          <Sparkles size={16} className="text-emerald-300" />
+        ) : (
+          <Flame size={16} className="text-amber-300" />
+        )}
         {title}
       </div>
       <p className="text-xs text-[var(--text-muted)] leading-relaxed">{sub}</p>

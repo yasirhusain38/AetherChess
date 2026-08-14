@@ -9,7 +9,9 @@ export default function ReviewPage() {
   const { get } = useQueryParams();
   const gameId = get("game");
   const pgnParam = get("pgn");
+  const plyParam = get("ply");
   const [pgn, setPgn] = useState<string | undefined>(undefined);
+  const initialPly = plyParam ? Math.max(0, Number(plyParam) || 0) : undefined;
 
   useEffect(() => {
     if (pgnParam) {
@@ -23,8 +25,16 @@ export default function ReviewPage() {
     if (gameId) {
       const g = getGame(gameId);
       if (g?.pgn) setPgn(g.pgn);
+      return;
+    }
+    // Post-game handoff without save id
+    try {
+      const pending = sessionStorage.getItem("aether.pendingReviewPgn");
+      if (pending) setPgn(pending);
+    } catch {
+      /* */
     }
   }, [gameId, pgnParam]);
 
-  return <GameReview initialPgn={pgn} />;
+  return <GameReview initialPgn={pgn} initialPly={initialPly} />;
 }

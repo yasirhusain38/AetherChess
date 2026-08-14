@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
-/* Chessigma-inspired product UI — dark slate + chess-green (Aether brand) */
+/* Aether chess UI — dark slate + chess-green */
 :root {
-  /* Single shell background (was split #0d1117 vs #0b0d12) */
   --bg-void: #0d1117;
   --bg-panel: #161b22;
   --bg-elevated: #1c2330;
@@ -10,7 +9,7 @@
   --border-subtle: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.14);
   --text-primary: #f0f3f6;
-  /* Contrast vs #0d1117: muted ~5.9:1, dim ~4.6:1 (WCAG AA for normal text) */
+  /* Contrast vs #0d1117: muted ~5.9:1, dim ~4.6:1 (WCAG AA) */
   --text-muted: #a0a8b3;
   --text-dim: #8b949e;
   --accent: #81b64c;
@@ -34,6 +33,7 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --header-h: 56px;
   --radius-lg: 14px;
+  --radius-sm: 8px;
 }
 
 @theme inline {
@@ -57,8 +57,39 @@
   box-sizing: border-box;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
 html {
   color-scheme: dark;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-void: #f3f5f7;
+  --bg-panel: #ffffff;
+  --bg-elevated: #eef1f5;
+  --bg-glass: rgba(15, 23, 42, 0.04);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --text-primary: #142033;
+  --text-muted: #3d4a5c;
+  --text-dim: #5b6b7c;
+  --accent-glow: rgba(129, 182, 76, 0.22);
+}
+
+[data-theme="light"] body {
+  background: var(--bg-void);
+  color: var(--text-primary);
 }
 
 body {
@@ -116,6 +147,21 @@ body {
   border-radius: var(--radius-lg);
 }
 
+/* Alias used by review panels — same as .panel */
+.sx-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+}
+.sx-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 /* Grade pills — Chessigma-style report badges */
 .grade-pill {
   display: inline-flex;
@@ -130,7 +176,7 @@ body {
 }
 .grade-sigma { color: #061018; background: var(--sigma); }
 .grade-awesome { color: #fff; background: var(--awesome); }
-.grade-best { color: #061018; background: var(--accent); }
+.grade-best { color: #061018; background: #81b64c; }
 .grade-nice { color: #061018; background: var(--nice); }
 .grade-good { color: #c8e6c9; background: rgba(129, 182, 76, 0.2); border-color: rgba(129, 182, 76, 0.35); }
 /* Theory (opening) grade — slate compass tone */
@@ -520,17 +566,12 @@ body {
   --dur-slow: 480ms;
 }
 
-.aether-bg {
-  background: var(--brand-mesh), var(--bg-void);
-  background-attachment: fixed;
-}
-
 .brand-mark {
   background: var(--brand-aurora);
-  color: var(--brand-ink);
+  color: var(--brand-ink, #061018);
   font-weight: 800;
   letter-spacing: -0.02em;
-  box-shadow: 0 0 0 1px rgba(255,255,255,0.12), 0 8px 28px var(--accent-glow);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 28px var(--accent-glow);
 }
 
 .btn {

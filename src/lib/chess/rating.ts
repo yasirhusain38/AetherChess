@@ -2,7 +2,7 @@ import { bumpStorageEpoch, getSettings } from "@/lib/storage";
 
 const RATINGS_KEY = "aether.ratings.v1";
 
-export type TcCategory = "bullet" | "blitz" | "rapid" | "classical";
+export type TcCategory = "bullet" | "blitz" | "rapid" | "classical" | "daily";
 
 export interface RatingState {
   rating: number;
@@ -16,6 +16,7 @@ export interface RatingsBag {
   blitz: RatingState;
   rapid: RatingState;
   classical: RatingState;
+  daily: RatingState;
   history: { at: number; category: TcCategory; rating: number; delta: number; opp: string }[];
 }
 
@@ -27,6 +28,7 @@ function defaultBag(): RatingsBag {
     blitz: { ...DEFAULT_STATE },
     rapid: { ...DEFAULT_STATE },
     classical: { ...DEFAULT_STATE },
+    daily: { ...DEFAULT_STATE },
     history: [],
   };
 }
@@ -73,16 +75,19 @@ export function applyGameResult(opts: {
     delta,
     opp: opts.oppName,
   });
-  bag.history = bag.history.slice(0, 40);
+  bag.history = bag.history.slice(0, 120);
   saveRatings(bag);
   return { rating: cur.rating, delta, category: opts.category };
 }
 
 export function categoryFromTimeControl(id: string): TcCategory {
   if (id === "unlimited") return "classical";
-  if (id.startsWith("1") && !id.startsWith("10") && !id.startsWith("15")) return "bullet";
-  if (id.startsWith("3") || id.startsWith("5")) return "blitz";
-  if (id.startsWith("10") || id.startsWith("15")) return "rapid";
+  if (id === "daily" || /d$/i.test(id)) return "daily";
+  const base = parseInt(id, 10);
+  if (!Number.isFinite(base)) return "blitz";
+  if (base < 3) return "bullet";
+  if (base < 10) return "blitz";
+  if (base < 25) return "rapid";
   return "classical";
 }
 

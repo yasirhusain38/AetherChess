@@ -26,6 +26,15 @@ import {
   randomPuzzle,
   type Puzzle,
 } from "@/lib/puzzles";
+import {
+  loadPersonalPuzzles,
+  loadPuzzleRating,
+  markPersonalPuzzleFailed,
+  markPersonalPuzzleSolved,
+  personalMotifs,
+  rebuildPersonalPuzzleQueue,
+  type PersonalPuzzle,
+} from "@/lib/personal/mistakePuzzles";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import {
   claimQuest,
@@ -35,14 +44,16 @@ import {
 } from "@/lib/engagement";
 import { bumpStats } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { CommentThread } from "@/components/community/CommentThread";
 
-type Tab = "plan" | "puzzles" | "storm" | "rush" | "endgame";
+type Tab = "plan" | "puzzles" | "mine" | "storm" | "rush" | "endgame";
 
 function tabFromMode(mode: string | null): Tab {
   if (mode === "storm") return "storm";
   if (mode === "rush") return "rush";
   if (mode === "endgame") return "endgame";
   if (mode === "puzzles") return "puzzles";
+  if (mode === "mine") return "mine";
   return "plan";
 }
 
@@ -83,6 +94,17 @@ export default function TrainPage() {
   const stormScoreRef = useRef(0);
   const stormEndedRef = useRef(false);
 
+  // Personal puzzles from your mistakes
+  const [mineList, setMineList] = useState<PersonalPuzzle[]>([]);
+  const [mineMotif, setMineMotif] = useState("All");
+  const [minePuzzle, setMinePuzzle] = useState<PersonalPuzzle | null>(null);
+  const [mineFen, setMineFen] = useState("");
+  const [mineSol, setMineSol] = useState(0);
+  const [mineMsg, setMineMsg] = useState("Scan your games to build a queue.");
+  const [puzzleRating, setPuzzleRating] = useState(() =>
+    typeof window !== "undefined" ? loadPuzzleRating() : { rating: 1200, rd: 350, games: 0, history: [] },
+  );
+
   // Rush (60s)
   const [rushActive, setRushActive] = useState(false);
   const [rushLeft, setRushLeft] = useState(60);
@@ -114,8 +136,25 @@ export default function TrainPage() {
       setSolutionIdx(0);
       setMsg(p.hint ? `${p.theme} · ${p.rating} — ${p.hint}` : `${p.theme} · ${p.rating}`);
     }
+    if (tab === "mine") {
+      const list = rebuildPersonalPuzzleQueue();
+      setMineList(list);
+      setPuzzleRating(loadPuzzleRating());
+      const open = list.filter((p) => !p.solved);
+      const filtered =
+        mineMotif === "All" ? open : open.filter((p) => p.motif === mineMotif);
+      const next = filtered[0] || null;
+      setMinePuzzle(next);
+      setMineFen(next?.fen || "");
+      setMineSol(0);
+      setMineMsg(
+        next
+          ? `${next.motif} · from your games`
+          : "No personal puzzles yet — review games or tap Rebuild.",
+      );
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, theme]);
+  }, [tab, theme, mineMotif]);
 
   useEffect(() => {
     if (!stormActive) return;
@@ -329,6 +368,47 @@ export default function TrainPage() {
 
   const weeklyPct = Math.round((plan.weeklyDoneMinutes / plan.weeklyGoalMinutes) * 100);
 
+  const onMineMove = (m: { from: string; to: string; promotion?: string }) => {
+    if (!minePuzzle) return false;
+    const r = solveStep(mineFen, minePuzzle, mineSol, m);
+    if (!r.ok) {
+      setMineMsg(minePuzzle.hint || "Not it — try again.");
+      markPersonalPuzzleFailed(minePuzzle.id);
+      setPuzzleRating(loadPuzzleRating());
+      playSound("error", settings.sound);
+      setMineFen(minePuzzle.fen);
+      setMineSol(0);
+      return false;
+    }
+    setMineFen(r.fen);
+    setMineSol(r.solIdx);
+    if (r.done) {
+      setMineMsg("Solved — weakness converted to strength.");
+      markPersonalPuzzleSolved(minePuzzle.id);
+      setPuzzleRating(loadPuzzleRating());
+      bumpStats({ puzzlesSolved: 1 });
+      try {
+        const xp = trackPuzzle();
+        emitRewardToast({ gain: xp.gain, bonus: xp.bonus, reason: "Personal puzzle" });
+      } catch {
+        /* */
+      }
+      playSound("success", settings.sound);
+      window.setTimeout(() => {
+        const list = loadPersonalPuzzles().filter((p) => !p.solved);
+        setMineList(loadPersonalPuzzles());
+        const filtered =
+          mineMotif === "All" ? list : list.filter((p) => p.motif === mineMotif);
+        const next = filtered[0] || null;
+        setMinePuzzle(next);
+        setMineFen(next?.fen || "");
+        setMineSol(0);
+        setMineMsg(next ? `${next.motif} · next` : "Queue clear — import more games.");
+      }, 500);
+    } else setMineMsg("Good — continue.");
+    return true;
+  };
+
   return (
     <div className="fade-up space-y-6">
       <div>
@@ -344,6 +424,7 @@ export default function TrainPage() {
         {(
           [
             ["plan", "Coach plan"],
+            ["mine", "From your games"],
             ["puzzles", "Puzzles"],
             ["rush", "Puzzle Rush"],
             ["storm", "Puzzle Storm"],
@@ -392,6 +473,9 @@ export default function TrainPage() {
             <Link href="/train?mode=endgame" className="btn btn-secondary justify-start">
               <Target size={16} /> Endgames
             </Link>
+            <Link href="/train?mode=mine" className="btn btn-secondary justify-start">
+              <Target size={16} /> Puzzles from your games
+            </Link>
           </div>
           <div className="space-y-2">
             {getDailyQuests().map((q) => (
@@ -428,6 +512,94 @@ export default function TrainPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "mine" && (
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
+          <div className="max-w-[min(100%,520px)] space-y-3">
+            {minePuzzle ? (
+              <ChessBoard
+                fen={mineFen}
+                interactive
+                onMove={onMineMove}
+                boardThemeId={settings.boardTheme}
+                showLegalMoves={settings.showLegalMoves}
+                showCoordinates={settings.coord}
+                orientation={minePuzzle.sideToMove === "b" ? "black" : "white"}
+              />
+            ) : (
+              <div className="panel p-8 text-center text-sm text-[var(--text-muted)]">
+                No puzzles in queue. Play and review games, then rebuild.
+              </div>
+            )}
+            <p className="text-sm text-center text-[var(--text-muted)]">{mineMsg}</p>
+            <CommentThread thread="puzzles:mine" />
+          </div>
+          <div className="panel p-4 space-y-3">
+            <div className="section-title">From your mistakes</div>
+            <p className="text-xs text-[var(--text-dim)]">
+              Blunders from imported/played games become puzzles. Separate puzzle rating
+              tracks progress.
+            </p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
+              <div className="text-[10px] uppercase text-[var(--text-dim)]">Puzzle rating</div>
+              <div className="text-3xl font-mono font-semibold text-emerald-300">
+                {puzzleRating.rating}
+              </div>
+              <div className="text-[11px] text-[var(--text-dim)]">
+                {puzzleRating.games} rated attempts
+              </div>
+              {puzzleRating.history.length > 1 && (
+                <div className="mt-2 flex items-end gap-0.5 h-10 justify-center">
+                  {puzzleRating.history
+                    .slice(0, 24)
+                    .reverse()
+                    .map((h, i) => {
+                      const min = Math.min(...puzzleRating.history.map((x) => x.rating));
+                      const max = Math.max(...puzzleRating.history.map((x) => x.rating));
+                      const span = Math.max(1, max - min);
+                      const hgt = 20 + ((h.rating - min) / span) * 20;
+                      return (
+                        <div
+                          key={i}
+                          className="w-1.5 rounded-t bg-emerald-500/70"
+                          style={{ height: hgt }}
+                          title={`${h.rating}`}
+                        />
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+            <div className="section-title">Motif</div>
+            <div className="flex flex-wrap gap-1.5">
+              {personalMotifs().map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className={cn("chip !text-xs", mineMotif === t && "chip-active")}
+                  onClick={() => setMineMotif(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary w-full !text-xs"
+              onClick={() => {
+                const list = rebuildPersonalPuzzleQueue();
+                setMineList(list);
+                setMineMsg(`Rebuilt · ${list.filter((p) => !p.solved).length} open`);
+              }}
+            >
+              Rebuild from games ({mineList.length} total)
+            </button>
+            <Link href="/review" className="btn btn-ghost w-full !text-xs">
+              Import games to feed queue
+            </Link>
           </div>
         </div>
       )}

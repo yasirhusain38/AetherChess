@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  Bot,
   Brain,
   Calculator,
   ChevronDown,
@@ -55,34 +56,40 @@ const StreakWeek = dynamic(
 );
 
 const NAV = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/review", label: "Review", icon: Sparkles },
-  { href: "/train", label: "Train", icon: GraduationCap },
-  { href: "/supercoach", label: "Coach", icon: Brain },
   { href: "/play", label: "Play", icon: Swords },
+  { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
+  { href: "/learn", label: "Learn", icon: BookOpen },
+  { href: "/review", label: "Review", icon: Sparkles },
   { href: "/scout", label: "Scout", icon: Crosshair },
 ];
 
 const TOOLS = [
+  { href: "/explore", label: "Opening explorer", icon: Compass },
+  { href: "/openings", label: "Opening trainer", icon: BookOpen },
   { href: "/tools/analysis", label: "Analysis board", icon: Sparkles },
   { href: "/tools/editor", label: "Board editor", icon: LayoutGrid },
   { href: "/tools/next-move", label: "Next move", icon: Compass },
   { href: "/tools/elo-calculator", label: "Elo calculator", icon: Calculator },
-  { href: "/openings", label: "Opening trainer", icon: BookOpen },
   { href: "/tools", label: "All tools", icon: Wrench },
 ];
 
 const MORE_LINKS = [
   { href: "/play/live", label: "Live play", icon: Wifi },
+  { href: "/play/daily", label: "Daily games", icon: Wifi },
   { href: "/watch/live", label: "Spectate", icon: Eye },
   { href: "/arena", label: "Arenas", icon: Trophy },
   { href: "/tournaments", label: "Gauntlet", icon: Trophy },
   { href: "/explore", label: "Explorer", icon: Compass },
+  { href: "/scout/twins", label: "Twin ladder", icon: Bot },
+  { href: "/train?mode=mine", label: "Puzzles from games", icon: GraduationCap },
   { href: "/profile", label: "Profile", icon: Medal },
   { href: "/games", label: "Games", icon: BookOpen },
   { href: "/leaderboard", label: "Ladder", icon: Medal },
   { href: "/intelligence", label: "AI / ML", icon: Sparkles },
+  { href: "/news", label: "News", icon: Newspaper },
   { href: "/blog", label: "Blog", icon: Newspaper },
+  { href: "/learn/endgames", label: "Endgames", icon: BookOpen },
+  { href: "/compare", label: "vs Chess.com", icon: Newspaper },
   { href: "/studies", label: "Studies", icon: BookOpen },
   { href: "/clubs", label: "Clubs", icon: Users },
   { href: "/watch", label: "Featured", icon: Eye },
@@ -90,11 +97,11 @@ const MORE_LINKS = [
 ];
 
 const MOBILE_NAV = [
-  { href: "/review", label: "Review", icon: Sparkles },
-  { href: "/train", label: "Train", icon: GraduationCap },
   { href: "/play", label: "Play", icon: Swords },
+  { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
+  { href: "/learn", label: "Learn", icon: BookOpen },
+  { href: "/review", label: "Review", icon: Sparkles },
   { href: "/scout", label: "Scout", icon: Crosshair },
-  { href: "/tools", label: "Tools", icon: Wrench },
 ];
 
 const HIDE_CHROME = ["/login", "/signup"];

@@ -20,6 +20,7 @@ import { useSettings } from "@/lib/hooks/useSettings";
 import { randomPuzzle, matchPuzzleSan, type Puzzle } from "@/lib/puzzles";
 import { styleEmbeddingFromPgnSans } from "@/lib/ml/nnEval";
 import { listGames } from "@/lib/storage";
+import { WeaknessDashboardPanel } from "@/components/coach/WeaknessDashboard";
 import { cn } from "@/lib/utils";
 
 export default function SupercoachPage() {
@@ -159,6 +160,8 @@ export default function SupercoachPage() {
           <GameImportHub />
         </div>
       )}
+
+      <WeaknessDashboardPanel />
 
       <div className="grid sm:grid-cols-3 gap-3">
         <div className="panel p-4">

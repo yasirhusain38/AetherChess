@@ -38,6 +38,9 @@ export interface UserSettings {
   highlightLastMove: boolean;
   coord: boolean;
   displayName: string;
+  colorScheme: "dark" | "light";
+  premove: boolean;
+  moveConfirm: boolean;
 }
 
 const GAMES_KEY = "aether.games.v1";
@@ -99,6 +102,9 @@ const DEFAULT_SETTINGS: UserSettings = {
   highlightLastMove: true,
   coord: true,
   displayName: "You",
+  colorScheme: "dark",
+  premove: true,
+  moveConfirm: false,
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -181,6 +187,19 @@ export function saveGame(game: Omit<SavedGame, "id" | "createdAt"> & { id?: stri
   games.unshift(entry);
   // Unlimited local history (soft cap only for browser storage safety)
   writeJSON(GAMES_KEY, games.slice(0, 2000));
+  // Feed personal puzzle queue + weakness data (non-blocking)
+  try {
+    // Dynamic import keeps storage module free of engine/analysis on cold paths
+    void import("@/lib/personal/mistakePuzzles").then((m) => {
+      try {
+        m.ingestGameForPuzzles(entry);
+      } catch {
+        /* */
+      }
+    });
+  } catch {
+    /* */
+  }
   return entry;
 }
 

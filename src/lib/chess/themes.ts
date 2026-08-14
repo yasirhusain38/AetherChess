@@ -96,6 +96,14 @@ export const BOARD_THEMES: BoardTheme[] = [
     hlFrom: "rgba(0, 0, 0, 0.15)",
     hlTo: "rgba(0, 0, 0, 0.1)",
   },
+  {
+    id: "colorblind",
+    name: "High contrast (color-safe)",
+    light: "#f7f3d7",
+    dark: "#3d5a80",
+    hlFrom: "rgba(255, 200, 0, 0.55)",
+    hlTo: "rgba(255, 140, 0, 0.4)",
+  },
 ];
 
 export function getBoardTheme(id: string) {
