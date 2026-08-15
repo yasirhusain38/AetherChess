@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { Shell } from "@/components/layout/Shell";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { organizationJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -83,6 +84,7 @@ export default function RootLayout({
       <head>
         <link rel="dns-prefetch" href="https://api.chess.com" />
         <link rel="dns-prefetch" href="https://lichess.org" />
+        <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
         <link rel="preconnect" href={SITE_URL} />
       </head>
       <body className="min-h-full">
@@ -99,6 +101,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(site) }}
         />
+        <GoogleAnalytics />
         <AppProviders>
           <Shell>{children}</Shell>
         </AppProviders>

@@ -16,6 +16,7 @@ const ENDPOINTS = [
   { method: "GET", path: "/api/v1/events", desc: "Calendar listings" },
   { method: "GET", path: "/api/v1/ratings", desc: "Rating categories and method (Glicko-2)" },
   { method: "POST", path: "/api/v1/analysis", desc: "Validate PGN, return a Game Review URL. Body: { pgn }" },
+  { method: "GET", path: "/api/health/supabase", desc: "Supabase env + auth round-trip (no private data)" },
 ];
 
 export default function DevelopersPage() {

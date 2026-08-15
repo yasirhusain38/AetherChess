@@ -1,5 +1,6 @@
--- Aether Chess — target relational schema (Postgres).
--- Not executed in this Next.js deploy (still file + localStorage).
+-- Aether Chess — target relational schema (Postgres / Supabase).
+-- Apply in the Supabase SQL editor when migrating off localStorage.
+-- The Next.js app now has @/utils/supabase clients; tables are not auto-created.
 -- Indexes sized for millions of games.
 
 CREATE TABLE users (
