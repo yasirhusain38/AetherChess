@@ -6,9 +6,22 @@ import { Database, Search } from "lucide-react";
 import { listGames, type SavedGame } from "@/lib/storage";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { useSettings } from "@/lib/hooks/useSettings";
+import { exportPgnBundle, getGameMeta, listFolders, setGameMeta } from "@/lib/games/meta";
 import { cn } from "@/lib/utils";
+import { lsSet } from "@/lib/storage/scope";
 
-type Filter = "all" | "win" | "loss" | "draw" | "bot" | "live" | "import";
+type Filter =
+  | "all"
+  | "win"
+  | "loss"
+  | "draw"
+  | "bot"
+  | "live"
+  | "import"
+  | "fav"
+  | "blunders"
+  | "clean"
+  | "time";
 
 function classify(g: SavedGame): "win" | "loss" | "draw" | "unknown" {
   if (g.result === "1/2-1/2") return "draw";
@@ -25,6 +38,10 @@ export default function GamesDatabasePage() {
   const { settings } = useSettings();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [visible, setVisible] = useState(40);
+  const [folder, setFolder] = useState("");
+  const [tagQ, setTagQ] = useState("");
+  const [metaTick, setMetaTick] = useState(0);
   const [pubBusy, setPubBusy] = useState<string | null>(null);
   const [pubMsg, setPubMsg] = useState<string | null>(null);
 
@@ -51,7 +68,7 @@ export default function GamesDatabasePage() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Publish failed");
-      if (d.profile?.slug) localStorage.setItem("aether.publicSlug", d.profile.slug);
+      if (d.profile?.slug) lsSet("aether.publicSlug", d.profile.slug);
       const gid = d.games?.[0]?.id as string | undefined;
       setPubMsg(gid ? `Published /g/${gid}` : `Published profile ${d.url}`);
     } catch (e) {
@@ -76,11 +93,22 @@ export default function GamesDatabasePage() {
       if (filter === "win" || filter === "loss" || filter === "draw") {
         if (classify(g) !== filter) return false;
       }
+      const meta = getGameMeta(g.id);
+      if (filter === "fav" && !meta.favorite) return false;
+      if (filter === "blunders" && (g.accuracyWhite ?? 100) > 70 && (g.accuracyBlack ?? 100) > 70)
+        return false;
+      if (filter === "clean" && (g.accuracyWhite ?? 0) < 85 && (g.accuracyBlack ?? 0) < 85)
+        return false;
+      if (filter === "time" && !["1+0", "2+1", "3+0", "3+2"].includes(g.timeControl)) return false;
+      if (folder && meta.folder !== folder) return false;
+      if (tagQ && !meta.tags.some((t) => t.toLowerCase().includes(tagQ.toLowerCase()))) return false;
       if (!qq) return true;
       const hay = `${g.white} ${g.black} ${g.result} ${g.mode} ${g.timeControl} ${g.pgn}`.toLowerCase();
       return hay.includes(qq);
     });
-  }, [games, q, filter]);
+  }, [games, q, filter, folder, tagQ, metaTick]);
+
+  const shown = filtered.slice(0, visible);
 
   return (
     <div className="space-y-6 page-enter max-w-3xl">
@@ -116,7 +144,10 @@ export default function GamesDatabasePage() {
             className="input !pl-9"
             placeholder="Search player, result, mode, moves…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setVisible(40);
+            }}
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -128,20 +159,63 @@ export default function GamesDatabasePage() {
               ["draw", "Draws"],
               ["bot", "vs Bot"],
               ["import", "Imported"],
+              ["fav", "Favorites"],
+              ["blunders", "Messy"],
+              ["clean", "Clean"],
+              ["time", "Time trouble TC"],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               className={cn("chip !text-xs", filter === id && "chip-active")}
-              onClick={() => setFilter(id)}
+              onClick={() => {
+                setFilter(id);
+                setVisible(40);
+              }}
             >
               {label}
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="input !py-1.5 !text-xs max-w-[10rem]"
+            placeholder="Tag filter"
+            value={tagQ}
+            onChange={(e) => setTagQ(e.target.value)}
+          />
+          <select
+            className="input !py-1.5 !text-xs max-w-[10rem]"
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+          >
+            <option value="">All folders</option>
+            {listFolders().map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-ghost !text-xs !py-1.5"
+            onClick={() => {
+              const blob = new Blob([exportPgnBundle(filtered.map((g) => g.pgn))], {
+                type: "application/x-chess-pgn",
+              });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = "aether-games.pgn";
+              a.click();
+            }}
+          >
+            Export PGN
+          </button>
+        </div>
         <p className="text-[11px] text-[var(--text-dim)]">
-          {filtered.length} of {games.length} games
+          Showing {shown.length} of {filtered.length} (vault {games.length}) · folders/tags stay on
+          this device
         </p>
       </div>
 
@@ -160,7 +234,9 @@ export default function GamesDatabasePage() {
       )}
 
       <ul className="space-y-2">
-        {filtered.map((g) => (
+        {shown.map((g) => {
+          const meta = getGameMeta(g.id);
+          return (
           <li
             key={g.id}
             className="panel panel-hover p-3 flex flex-wrap items-center justify-between gap-2"
@@ -172,6 +248,8 @@ export default function GamesDatabasePage() {
               <div className="text-[11px] text-[var(--text-dim)]">
                 {g.mode} · {g.timeControl} ·{" "}
                 {new Date(g.createdAt).toLocaleString()}
+                {meta.favorite ? " · ★" : ""}
+                {meta.folder ? ` · ${meta.folder}` : ""}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -182,6 +260,16 @@ export default function GamesDatabasePage() {
               <button
                 type="button"
                 className="btn btn-ghost !py-1.5 !text-xs"
+                onClick={() => {
+                  setGameMeta(g.id, { favorite: !meta.favorite });
+                  setMetaTick((t) => t + 1);
+                }}
+              >
+                {meta.favorite ? "★" : "☆"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost !py-1.5 !text-xs"
                 disabled={pubBusy === g.id}
                 onClick={() => void publishGame(g)}
               >
@@ -189,8 +277,18 @@ export default function GamesDatabasePage() {
               </button>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
+      {visible < filtered.length && (
+        <button
+          type="button"
+          className="btn btn-secondary w-full"
+          onClick={() => setVisible((n) => n + 40)}
+        >
+          Show more ({filtered.length - visible} left)
+        </button>
+      )}
     </div>
   );
 }

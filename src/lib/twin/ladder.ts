@@ -2,6 +2,8 @@
  * Twin Bot ladder — private roster of cloned opponents + W/L tracking.
  */
 
+import { lsGet, lsSet } from "@/lib/storage/scope";
+
 export interface TwinRecord {
   id: string;
   name: string;
@@ -19,7 +21,7 @@ const KEY = "aether.twinLadder.v1";
 export function listTwins(): TwinRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = lsGet(KEY);
     if (!raw) return [];
     return JSON.parse(raw) as TwinRecord[];
   } catch {
@@ -29,7 +31,7 @@ export function listTwins(): TwinRecord[] {
 
 function save(list: TwinRecord[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0, 40)));
+  lsSet(KEY, JSON.stringify(list.slice(0, 40)));
 }
 
 export function upsertTwin(opts: {

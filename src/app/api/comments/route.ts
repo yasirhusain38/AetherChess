@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addComment, listComments } from "@/lib/community/comments";
+import { clientKey, rateLimit } from "@/lib/security/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: Request) {
+  const lim = rateLimit(clientKey(req, "comments"), 12, 60_000);
+  if (!lim.ok) {
+    return NextResponse.json({ error: `Rate limited. Retry in ${lim.retryAfterSec}s` }, { status: 429 });
+  }
   try {
     const body = await req.json();
     const row = await addComment({

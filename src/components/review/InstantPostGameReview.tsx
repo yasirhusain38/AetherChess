@@ -17,6 +17,7 @@ import { gradeLabel } from "@/lib/review/classify";
 import type { GameReviewResult, ReviewMove, SigmaGrade } from "@/lib/review/types";
 import { openingFromSans } from "@/lib/chess/openingName";
 import { cn } from "@/lib/utils";
+import { NextLoop } from "@/components/journey/NextLoop";
 
 /**
  * Instant high-quality review panel after a game ends.
@@ -75,8 +76,10 @@ export function InstantPostGameReview({
         setReport(result);
         setStatus("done");
 
-        // Background deeper pass when engine is ready (non-blocking upgrade)
-        void analyzeGamePgn(pgn, {
+        // Deeper Stockfish pass after the tab is idle so the board never hitchs
+        const startDeep = () => {
+          if (cancelled) return Promise.resolve();
+          return analyzeGamePgn(pgn, {
           depth: 10,
           onProgress: () => {},
         })
@@ -95,6 +98,15 @@ export function InstantPostGameReview({
           .catch(() => {
             /* keep fallback */
           });
+        };
+        const idle = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (typeof idle.requestIdleCallback === "function") {
+          idle.requestIdleCallback(() => void startDeep(), { timeout: 1200 });
+        } else {
+          window.setTimeout(() => void startDeep(), 400);
+        }
       } catch {
         if (!cancelled) setStatus("error");
       }
@@ -287,7 +299,13 @@ export function InstantPostGameReview({
         </>
       )}
 
-      {/* Actions */}
+      <NextLoop
+        mistakeCount={keyMoments.filter((m) =>
+          m.grade === "clown" || m.grade === "miss" || m.grade === "mistake" || m.grade === "bad",
+        ).length}
+        reviewHref={reviewHref}
+      />
+
       <div className="flex flex-wrap gap-2 pt-1 border-t border-white/10">
         <Link href={reviewHref} className="btn btn-primary !py-2 !text-xs flex-1 min-w-[8rem]">
           <Rocket size={14} />
@@ -301,9 +319,6 @@ export function InstantPostGameReview({
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? "PGN copied" : "Copy PGN"}
         </button>
-        <Link href="/train?mode=puzzles" className="btn btn-ghost !py-2 !text-xs">
-          Train tactics
-        </Link>
         <Link
           href="/scout"
           className="btn btn-ghost !py-2 !text-xs"

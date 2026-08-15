@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { Brain, CheckCircle2, Flame, Sparkles, Target } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
-import { getCoachPlan } from "@/lib/coach";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
+import { getCoachPlan, type CoachPlan } from "@/lib/coach";
 import {
   addXp,
   claimQuest,
@@ -13,7 +13,7 @@ import {
   loadEngagement,
   type EngagementState,
 } from "@/lib/engagement";
-import { GameImportHub } from "@/components/analyze/GameImportHub";
+import dynamic from "next/dynamic";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { playSound, soundFromSan } from "@/lib/chess/sound";
 import { useSettings } from "@/lib/hooks/useSettings";
@@ -21,10 +21,25 @@ import { randomPuzzle, matchPuzzleSan, type Puzzle } from "@/lib/puzzles";
 import { styleEmbeddingFromPgnSans } from "@/lib/ml/nnEval";
 import { listGames } from "@/lib/storage";
 import { WeaknessDashboardPanel } from "@/components/coach/WeaknessDashboard";
+import { recommendToday } from "@/lib/training/recommend";
 import { cn } from "@/lib/utils";
 
+const GameImportHub = dynamic(
+  () => import("@/components/analyze/GameImportHub").then((m) => m.GameImportHub),
+  { ssr: false },
+);
+
 export default function SupercoachPage() {
-  const plan = useMemo(() => getCoachPlan(), []);
+  const [plan, setPlan] = useState<CoachPlan>({
+    greeting: "",
+    focus: "Reading your games…",
+    streak: 0,
+    weeklyGoalMinutes: 45,
+    weeklyDoneMinutes: 0,
+    quests: [],
+    weaknesses: [],
+  });
+  const [recTasks, setRecTasks] = useState<ReturnType<typeof recommendToday>>([]);
   const { settings } = useSettings();
   const [eng, setEng] = useState<EngagementState | null>(null);
   const [claimed, setClaimed] = useState<Record<string, boolean>>({});
@@ -39,21 +54,30 @@ export default function SupercoachPage() {
   useEffect(() => {
     setEng(loadEngagement());
     setDaily(getDailyQuests());
-    try {
-      const games = listGames().slice(0, 5);
-      const sans = games.flatMap((g) => {
-        try {
-          const c = new Chess();
-          c.loadPgn(g.pgn, { strict: false } as never);
-          return c.history();
-        } catch {
-          return [];
-        }
-      });
-      if (sans.length) setStyleLabel(styleEmbeddingFromPgnSans(sans).label);
-    } catch {
-      /* */
-    }
+    const t = window.setTimeout(() => {
+      try {
+        setPlan(getCoachPlan());
+        setRecTasks(recommendToday());
+      } catch {
+        /* */
+      }
+      try {
+        const games = listGames().slice(0, 5);
+        const sans = games.flatMap((g) => {
+          try {
+            const c = new Chess();
+            c.loadPgn(g.pgn, { strict: false } as never);
+            return c.history();
+          } catch {
+            return [];
+          }
+        });
+        if (sans.length) setStyleLabel(styleEmbeddingFromPgnSans(sans).label);
+      } catch {
+        /* */
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, []);
 
   const claim = (id: string, xp: number) => {
@@ -162,6 +186,28 @@ export default function SupercoachPage() {
       )}
 
       <WeaknessDashboardPanel />
+
+      {recTasks.length > 0 && (
+        <div className="panel p-5 space-y-3">
+          <div className="section-title">Daily plan (from your games)</div>
+          {recTasks.map((t) => (
+            <Link
+              key={t.id}
+              href={t.href}
+              className="flex justify-between gap-3 rounded-xl border border-white/8 px-3 py-2.5 hover:border-emerald-500/30"
+            >
+              <div>
+                <div className="text-sm font-medium">{t.title}</div>
+                <p className="text-xs text-[var(--text-muted)]">{t.reason}</p>
+                <p className="text-[11px] text-[var(--text-dim)]">{t.benefit}</p>
+              </div>
+              <span className="text-[11px] text-[var(--text-dim)] shrink-0">
+                {t.duration}m · {t.difficulty}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="grid sm:grid-cols-3 gap-3">
         <div className="panel p-4">

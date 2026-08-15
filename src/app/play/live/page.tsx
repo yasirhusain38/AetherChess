@@ -13,6 +13,7 @@ import {
 } from "@/lib/chess/rating";
 import { soundFromSan, playSound } from "@/lib/chess/sound";
 import { cn, formatRating } from "@/lib/utils";
+import { rememberMpIdentity } from "@/lib/identity/player";
 
 type Room = {
   id: string;
@@ -64,6 +65,11 @@ const VARIANTS = [
   { id: "chess960", label: "Chess960" },
   { id: "crazyhouse", label: "Crazyhouse" },
   { id: "kingofthehill", label: "KOTH" },
+  { id: "threecheck", label: "3-check" },
+  { id: "atomic", label: "Atomic" },
+  { id: "horde", label: "Horde" },
+  { id: "racingkings", label: "Racing Kings" },
+  { id: "antichess", label: "Antichess" },
 ] as const;
 
 export default function LivePlayPage() {
@@ -121,7 +127,7 @@ export default function LivePlayPage() {
     const poll = async () => {
       try {
         const r = await fetch(
-          `/api/mp/rooms/${room.id}?rev=${revRef.current}`,
+          `/api/mp/rooms/${room.id}?rev=${revRef.current}${playerId ? `&playerId=${encodeURIComponent(playerId)}` : ""}`,
           { cache: "no-store" },
         );
         if (!r.ok) return;
@@ -154,9 +160,9 @@ export default function LivePlayPage() {
         /* ignore */
       }
     };
-    const t = window.setInterval(poll, 800);
+    const t = window.setInterval(poll, 1000);
     return () => window.clearInterval(t);
-  }, [room?.id, room?.status, settings.sound]);
+  }, [room?.id, room?.status, settings.sound, playerId]);
 
   // Apply local Glicko-lite when rated game ends
   useEffect(() => {
@@ -196,8 +202,7 @@ export default function LivePlayPage() {
           lastMoveCount.current = 0;
           revRef.current = d.room.rev || 0;
           ratedApplied.current = false;
-          localStorage.setItem("aether.mp.playerId", d.playerId);
-          localStorage.setItem("aether.mp.roomId", d.room.id);
+          rememberMpIdentity(d.playerId, d.room.id);
         }
       } catch {
         /* ignore */
@@ -230,8 +235,7 @@ export default function LivePlayPage() {
       lastMoveCount.current = 0;
       revRef.current = d.room.rev || 0;
       ratedApplied.current = false;
-      localStorage.setItem("aether.mp.playerId", d.playerId);
-      localStorage.setItem("aether.mp.roomId", d.room.id);
+      rememberMpIdentity(d.playerId, d.room.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -260,8 +264,7 @@ export default function LivePlayPage() {
       lastMoveCount.current = d.room.pgnMoves?.length || 0;
       revRef.current = d.room.rev || 0;
       ratedApplied.current = false;
-      localStorage.setItem("aether.mp.playerId", d.playerId);
-      localStorage.setItem("aether.mp.roomId", d.room.id);
+      rememberMpIdentity(d.playerId, d.room.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -295,8 +298,7 @@ export default function LivePlayPage() {
         revRef.current = d.room.rev || 0;
         ratedApplied.current = false;
         setQueueMsg(null);
-        localStorage.setItem("aether.mp.playerId", d.playerId);
-        localStorage.setItem("aether.mp.roomId", d.room.id);
+        rememberMpIdentity(d.playerId, d.room.id);
       } else {
         setQueueId(d.queueId);
         setQueueMsg("In queue — waiting for a match…");
@@ -384,8 +386,7 @@ export default function LivePlayPage() {
             setRoom(gd.room);
             setPlayerId(d.challenge.hostPlayerId);
             revRef.current = gd.room.rev || 0;
-            localStorage.setItem("aether.mp.playerId", d.challenge.hostPlayerId);
-            localStorage.setItem("aether.mp.roomId", gd.room.id);
+            rememberMpIdentity(d.challenge.hostPlayerId, gd.room.id);
           }
           setChallengeId(null);
           setQueueMsg(null);

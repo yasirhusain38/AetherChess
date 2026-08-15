@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Upload } from "lucide-react";
 import { PhotoBoardImport } from "@/components/analyze/PhotoBoardImport";
@@ -10,6 +10,7 @@ import {
   type ImportedGame,
 } from "@/lib/chess/importGames";
 import { saveGame } from "@/lib/storage";
+import { useSettings } from "@/lib/hooks/useSettings";
 import { cn } from "@/lib/utils";
 
 type Source = "chesscom" | "lichess" | "pgn" | "photo";
@@ -35,12 +36,20 @@ export function GameImportHub({
   onPgn?: (pgn: string) => void;
 }) {
   const router = useRouter();
+  const { settings, update } = useSettings();
   const [source, setSource] = useState<Source>("chesscom");
   const [username, setUsername] = useState("");
   const [pgn, setPgn] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [games, setGames] = useState<ImportedGame[]>([]);
+  const [savedCount, setSavedCount] = useState(0);
+  const [firstSavedId, setFirstSavedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (source === "chesscom" && settings.chesscom) setUsername(settings.chesscom);
+    if (source === "lichess" && settings.lichess) setUsername(settings.lichess);
+  }, [source, settings.chesscom, settings.lichess]);
 
   const openPgn = (text: string, meta?: { white?: string; black?: string; result?: string }) => {
     const cleaned = text.trim();
@@ -76,10 +85,12 @@ export function GameImportHub({
         const pack = await fetchChesscomGames(u, 40);
         if (!pack.games.length) throw new Error(pack.error || "No Chess.com games found.");
         setGames(pack.games);
+        update({ chesscom: u });
       } else if (s === "lichess") {
         const list = await fetchLichessGames(u, 40);
         if (!list.length) throw new Error("No Lichess games found.");
         setGames(list);
+        update({ lichess: u });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Fetch failed");
@@ -206,10 +217,60 @@ export function GameImportHub({
 
       {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
 
+      {savedCount > 0 && (
+        <p className="text-xs text-emerald-300">
+          Saved {savedCount} game{savedCount === 1 ? "" : "s"} to this vault.
+          {firstSavedId ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => router.push(`/review?game=${firstSavedId}`)}
+              >
+                Review the first
+              </button>
+              {" · "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => router.push("/journey")}
+              >
+                Open journey
+              </button>
+            </>
+          ) : null}
+        </p>
+      )}
+
       {games.length > 0 && (
         <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-          <div className="section-title">
-            {games.length} recent games — pick one to review
+          <div className="flex items-center justify-between gap-2">
+            <div className="section-title">
+              {games.length} recent games — pick one to review
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary !text-xs !py-1.5"
+              onClick={() => {
+                let first: string | null = null;
+                for (const g of games) {
+                  const saved = saveGame({
+                    pgn: g.pgn,
+                    result: g.result || "*",
+                    white: g.white || "White",
+                    black: g.black || "Black",
+                    timeControl: g.timeClass || "imported",
+                    mode: "import",
+                  });
+                  if (!first) first = saved.id;
+                }
+                setSavedCount(games.length);
+                setFirstSavedId(first);
+              }}
+            >
+              Save all to vault
+            </button>
           </div>
           {games.map((g) => (
             <button

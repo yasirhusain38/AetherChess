@@ -90,7 +90,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: {
     signIn: "/login",
     error: "/login",
-    newUser: "/play",
+    newUser: "/journey",
   },
   secret:
     process.env.AUTH_SECRET ||

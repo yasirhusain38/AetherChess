@@ -8,6 +8,7 @@ import { loadEngagement } from "@/lib/engagement";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { getStats } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 type Profile = {
   code: string;
@@ -37,7 +38,7 @@ export default function LeaderboardPage() {
     const eng = loadEngagement();
     const stats = getStats();
     const rating = getRatings().blitz.rating;
-    let code = localStorage.getItem(MY_CODE_KEY) || "";
+    let code = lsGet(MY_CODE_KEY) || "";
     const r = await fetch("/api/social/profile", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -52,7 +53,7 @@ export default function LeaderboardPage() {
     });
     const d = await r.json();
     if (r.ok && d.profile) {
-      localStorage.setItem(MY_CODE_KEY, d.profile.code);
+      lsSet(MY_CODE_KEY, d.profile.code);
       setMyCode(d.profile.code);
     }
   }, [settings.displayName]);
@@ -70,7 +71,7 @@ export default function LeaderboardPage() {
   }, []);
 
   const loadFriends = useCallback(async () => {
-    const codes: string[] = JSON.parse(localStorage.getItem(FRIENDS_KEY) || "[]");
+    const codes: string[] = JSON.parse(lsGet(FRIENDS_KEY) || "[]");
     if (!codes.length) {
       setFriends([]);
       return;
@@ -85,7 +86,7 @@ export default function LeaderboardPage() {
   }, []);
 
   useEffect(() => {
-    setMyCode(localStorage.getItem(MY_CODE_KEY) || "");
+    setMyCode(lsGet(MY_CODE_KEY) || "");
     setLoading(true);
     void publishMe()
       .then(() => Promise.all([loadBoard(), loadFriends()]))
@@ -95,10 +96,10 @@ export default function LeaderboardPage() {
   const addFriend = async () => {
     const c = addCode.trim().toUpperCase();
     if (!c) return;
-    const codes: string[] = JSON.parse(localStorage.getItem(FRIENDS_KEY) || "[]");
+    const codes: string[] = JSON.parse(lsGet(FRIENDS_KEY) || "[]");
     if (!codes.includes(c)) {
       codes.push(c);
-      localStorage.setItem(FRIENDS_KEY, JSON.stringify(codes));
+      lsSet(FRIENDS_KEY, JSON.stringify(codes));
     }
     setAddCode("");
     setMsg(`Added ${c}`);

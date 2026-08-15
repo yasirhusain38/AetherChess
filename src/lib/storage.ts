@@ -1,5 +1,7 @@
 "use client";
 
+import { lsGet, lsSet } from "@/lib/storage/scope";
+
 export interface SavedGame {
   id: string;
   createdAt: number;
@@ -41,6 +43,11 @@ export interface UserSettings {
   colorScheme: "dark" | "light";
   premove: boolean;
   moveConfirm: boolean;
+  country: string;
+  fideId: string;
+  chesscom: string;
+  lichess: string;
+  locale: string;
 }
 
 const GAMES_KEY = "aether.games.v1";
@@ -105,6 +112,11 @@ const DEFAULT_SETTINGS: UserSettings = {
   colorScheme: "dark",
   premove: true,
   moveConfirm: false,
+  country: "",
+  fideId: "",
+  chesscom: "",
+  lichess: "",
+  locale: "en",
 };
 
 const DEFAULT_STATS: UserStats = {
@@ -121,7 +133,7 @@ const DEFAULT_STATS: UserStats = {
 function readJSON<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = localStorage.getItem(key);
+    const raw = lsGet(key);
     if (!raw) return fallback;
     return { ...fallback, ...JSON.parse(raw) } as T;
   } catch {
@@ -131,7 +143,7 @@ function readJSON<T>(key: string, fallback: T): T {
 
 function writeJSON(key: string, value: unknown) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(key, JSON.stringify(value));
+  lsSet(key, JSON.stringify(value));
   try {
     bumpStorageEpoch();
   } catch {
@@ -169,7 +181,7 @@ export function bumpStats(partial: Partial<UserStats>) {
 export function listGames(): SavedGame[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(GAMES_KEY);
+    const raw = lsGet(GAMES_KEY);
     if (!raw) return [];
     return JSON.parse(raw) as SavedGame[];
   } catch {
@@ -210,7 +222,7 @@ export function getGame(id: string) {
 export function listStudies(): Study[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(STUDIES_KEY);
+    const raw = lsGet(STUDIES_KEY);
     if (!raw) return seedStudies();
     const parsed = JSON.parse(raw) as Study[];
     return parsed.length ? parsed : seedStudies();

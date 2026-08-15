@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Users, Plus, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 interface Club {
   id: string;
@@ -56,7 +57,7 @@ const KEY = "aether.clubs.joined.v1";
 function readJoined(): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = lsGet(KEY);
     return raw ? (JSON.parse(raw) as string[]) : [];
   } catch {
     return [];
@@ -81,7 +82,7 @@ export default function ClubsPage() {
     setJoinedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try {
-        localStorage.setItem(KEY, JSON.stringify(next));
+        lsSet(KEY, JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -106,7 +107,26 @@ export default function ClubsPage() {
             sample clubs stored in your browser only. Not a live community with real member counts.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" disabled title="Coming soon">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={async () => {
+            const name = window.prompt("Club name");
+            if (!name) return;
+            const r = await fetch("/api/social/clubs", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name,
+                owner: "Player",
+                description: "Created on this Aether instance",
+              }),
+            });
+            const d = await r.json();
+            if (r.ok) window.alert(`Created ${d.club?.name} (${d.club?.id})`);
+            else window.alert(d.error || "Failed");
+          }}
+        >
           <Plus size={16} />
           Create club
         </button>

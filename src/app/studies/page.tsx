@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Chess } from "chess.js";
-import { BookOpen, Plus, Save, Share2, Trash2 } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
+import { BookOpen, Plus, Save, Share2, Sparkles, Trash2 } from "lucide-react";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { useSettings } from "@/lib/hooks/useSettings";
 import {
   createStudy,
   deleteStudy,
+  listGames,
   listStudies,
   saveStudy,
   type Study,
@@ -40,22 +42,46 @@ export default function StudiesPage() {
             Collaborative notebooks
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Lichess-style studies saved locally. Chapters, notes, and board.
+            Local notebooks: chapters, PGN, notes, board. Share is a snapshot link — not live
+            Google-Docs collaboration yet.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => {
-            const s = createStudy("Untitled study", "Personal notebook");
-            setStudies(listStudies());
-            setActiveId(s.id);
-            setChapterIdx(0);
-          }}
-        >
-          <Plus size={16} />
-          New study
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              const s = createStudy("Untitled study", "Personal notebook");
+              setStudies(listStudies());
+              setActiveId(s.id);
+              setChapterIdx(0);
+            }}
+          >
+            <Plus size={16} />
+            New study
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              const last = listGames()[0];
+              if (!last) return;
+              const s = createStudy(
+                `${last.white} vs ${last.black}`,
+                `Imported from ${last.mode} · ${last.timeControl}`,
+              );
+              const withPgn = saveStudy({
+                ...s,
+                chapters: [{ ...s.chapters[0], title: "Game", pgn: last.pgn, notes: last.result }],
+              });
+              setStudies(listStudies());
+              setActiveId(withPgn.id);
+              setChapterIdx(0);
+            }}
+          >
+            From last game
+          </button>
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-[240px_minmax(0,1fr)_300px] gap-4 items-start">
@@ -343,7 +369,16 @@ function ChapterEditor({
             placeholder="Ideas, plans, traps…"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          {pgn.trim() && (
+            <Link
+              href={`/review?pgn=${encodeURIComponent(pgn.slice(0, 1800))}`}
+              className="btn btn-secondary flex-1"
+            >
+              <Sparkles size={16} />
+              Review chapter
+            </Link>
+          )}
           <button
             type="button"
             className="btn btn-secondary flex-1"

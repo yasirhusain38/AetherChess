@@ -1,3 +1,6 @@
+import { buildChessDna } from "@/lib/intelligence/chessDna";
+import { loadEngagement } from "@/lib/engagement";
+
 export interface Quest {
   id: string;
   title: string;
@@ -19,54 +22,58 @@ export interface CoachPlan {
 }
 
 export function getCoachPlan(): CoachPlan {
-  return {
-    greeting: "Your living plan is ready.",
-    focus: "Time-pressure tactics + Italian Game structures",
-    streak: 4,
-    weeklyGoalMinutes: 150,
-    weeklyDoneMinutes: 72,
-    weaknesses: [
-      "Hanging pieces when under 20s",
-      "Passive light-square bishop",
-      "Missed back-rank patterns",
-    ],
-    quests: [
+  const eng = loadEngagement();
+  const dna = typeof window === "undefined" ? null : buildChessDna(40);
+  const focus =
+    dna?.weaknesses[0]?.label ||
+    (dna && dna.games === 0 ? "Import or play 3 games so the plan is yours" : "Time-pressure tactics");
+  const weaknesses =
+    dna?.weaknesses.length
+      ? dna.weaknesses.map((w) => w.label)
+      : ["Not enough games yet — play a bot or import PGN"];
+
+  const quests: Quest[] = (dna?.trainToday || []).slice(0, 4).map((t, i) => ({
+    id: `dna-${i}`,
+    title: t.title,
+    detail: t.why,
+    minutes: t.minutes,
+    xp: 30 + i * 5,
+    href: t.href,
+    tag: i === 0 ? "Priority" : "Today",
+  }));
+
+  if (!quests.length) {
+    quests.push(
       {
-        id: "q1",
-        title: "Tactics: hanging piece radar",
-        detail: "8 puzzles from your last blunder themes",
-        minutes: 12,
-        xp: 40,
-        href: "/train?mode=puzzles",
+        id: "q-import",
+        title: "Import 5 recent games",
+        detail: "Chess.com, Lichess, or PGN — DNA stays empty until we see your moves.",
+        minutes: 5,
+        xp: 25,
+        href: "/review",
+        tag: "Setup",
+      },
+      {
+        id: "q-puzzles",
+        title: "Daily puzzle",
+        detail: "One high-quality tactic to start the streak.",
+        minutes: 4,
+        xp: 20,
+        href: "/puzzles",
         tag: "Tactics",
       },
-      {
-        id: "q2",
-        title: "Opening drill: Italian sidelines",
-        detail: "Play 2 games vs Nova focusing on …c5 breaks",
-        minutes: 15,
-        xp: 35,
-        href: "/play?bot=nova",
-        tag: "Openings",
-      },
-      {
-        id: "q3",
-        title: "Twin spar: your last opponent",
-        detail: "Practice against their style before rematch",
-        minutes: 10,
-        xp: 45,
-        href: "/scout",
-        tag: "Scout",
-      },
-      {
-        id: "q4",
-        title: "Endgame: R+P vs R basics",
-        detail: "Tablebase trainer — hold the draw / convert",
-        minutes: 10,
-        xp: 30,
-        href: "/train?mode=endgame",
-        tag: "Endgame",
-      },
-    ],
+    );
+  }
+
+  return {
+    greeting: dna?.games
+      ? `Your living plan — ${dna.games} games in the model.`
+      : "Your living plan is empty until you play or import.",
+    focus,
+    streak: eng.streak,
+    weeklyGoalMinutes: 150,
+    weeklyDoneMinutes: Math.min(150, (eng.xp % 200) + (dna?.games ?? 0) * 3),
+    quests,
+    weaknesses,
   };
 }

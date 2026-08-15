@@ -24,21 +24,8 @@ async function ensure() {
   try {
     await fs.access(FILE);
   } catch {
-    await fs.writeFile(FILE, JSON.stringify({ profiles: seed() }), "utf8");
+    await fs.writeFile(FILE, JSON.stringify({ profiles: {} }), "utf8");
   }
-}
-
-function seed(): Record<string, PublicProfile> {
-  const base: PublicProfile[] = [
-    { code: "NOVA01", name: "NovaPrime", rating: 2380, xp: 9200, streak: 14, games: 400, updatedAt: Date.now() },
-    { code: "OWL99", name: "EndgameOwl", rating: 2144, xp: 7100, streak: 6, games: 280, updatedAt: Date.now() },
-    { code: "CLK42", name: "ClockWizard", rating: 1960, xp: 5400, streak: 3, games: 510, updatedAt: Date.now() },
-    { code: "ITAL7", name: "ItalianMaster", rating: 2012, xp: 6000, streak: 9, games: 190, updatedAt: Date.now() },
-    { code: "TACT3", name: "TacticsStorm", rating: 2088, xp: 6800, streak: 11, games: 330, updatedAt: Date.now() },
-  ];
-  const map: Record<string, PublicProfile> = {};
-  for (const p of base) map[p.code] = p;
-  return map;
 }
 
 async function read(): Promise<Store> {
@@ -46,7 +33,7 @@ async function read(): Promise<Store> {
   try {
     return JSON.parse(await fs.readFile(FILE, "utf8")) as Store;
   } catch {
-    return { profiles: seed() };
+    return { profiles: {} };
   }
 }
 

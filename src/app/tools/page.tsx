@@ -37,6 +37,30 @@ const TOOLS = [
     body: "Paste a FEN and get the engine best move in seconds.",
   },
   {
+    href: "/learn/endgames",
+    icon: Compass,
+    title: "Endgame tablebase",
+    body: "Syzygy WDL / DTZ lookup on theoretical positions.",
+  },
+  {
+    href: "/review",
+    icon: Sparkles,
+    title: "Image / PGN import",
+    body: "Photo-to-board, Chess.com, Lichess, or PGN into Game Review.",
+  },
+  {
+    href: "/tools/fen",
+    icon: Compass,
+    title: "FEN tool",
+    body: "Paste a FEN, preview, jump to review.",
+  },
+  {
+    href: "/tools/image",
+    icon: LayoutGrid,
+    title: "Image → board",
+    body: "Screenshot or diagram to FEN (on-device).",
+  },
+  {
     href: "/tools/elo-calculator",
     icon: Calculator,
     title: "Elo calculator",
@@ -49,7 +73,7 @@ const TOOLS = [
     body: "Drill repertoire lines move-by-move.",
   },
   {
-    href: "/analyze",
+    href: "/review",
     icon: Wrench,
     title: "Full game review",
     body: "Accuracy, Sigma→Clown grades, eval graph, critical timeline.",
@@ -69,7 +93,7 @@ export default function ToolsPage() {
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
         {TOOLS.map((t) => (
-          <Link key={t.href} href={t.href} className="panel panel-hover p-5 space-y-2 block">
+          <Link key={t.title} href={t.href} className="panel panel-hover p-5 space-y-2 block">
             <t.icon size={20} className="text-emerald-400" />
             <div className="font-semibold">{t.title}</div>
             <p className="text-sm text-[var(--text-muted)]">{t.body}</p>

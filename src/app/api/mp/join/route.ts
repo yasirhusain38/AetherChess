@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { joinRoom } from "@/lib/multiplayer/store";
+import { guardWrite } from "@/lib/security/guardWrite";
 
 export async function POST(req: Request) {
+  const blocked = guardWrite(req, "mp-join", 20, 60_000);
+  if (blocked) return blocked;
   try {
     const body = (await req.json()) as {
       code?: string;

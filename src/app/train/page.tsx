@@ -13,8 +13,8 @@ import {
   Target,
   Swords,
 } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
-import { getCoachPlan } from "@/lib/coach";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
+import { getCoachPlan, type CoachPlan } from "@/lib/coach";
 import { playSound, soundFromSan } from "@/lib/chess/sound";
 import { useSettings } from "@/lib/hooks/useSettings";
 import {
@@ -61,7 +61,7 @@ export default function TrainPage() {
   const { get } = useQueryParams();
   const mode = get("mode");
   const { settings } = useSettings();
-  const plan = useMemo(() => getCoachPlan(), []);
+  const [plan, setPlan] = useState<CoachPlan | null>(null);
   const [tab, setTab] = useState<Tab>("plan");
   const [theme, setTheme] = useState<string>("All");
 
@@ -69,6 +69,17 @@ export default function TrainPage() {
   useEffect(() => {
     setTab(tabFromMode(mode));
   }, [mode]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        setPlan(getCoachPlan());
+      } catch {
+        setPlan(null);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const pool = useMemo(() => {
     if (tab === "endgame") return puzzlesByFamily("endgame");
@@ -366,7 +377,9 @@ export default function TrainPage() {
     return true;
   };
 
-  const weeklyPct = Math.round((plan.weeklyDoneMinutes / plan.weeklyGoalMinutes) * 100);
+  const weeklyPct = plan
+    ? Math.round((plan.weeklyDoneMinutes / Math.max(1, plan.weeklyGoalMinutes)) * 100)
+    : 0;
 
   const onMineMove = (m: { from: string; to: string; promotion?: string }) => {
     if (!minePuzzle) return false;
@@ -417,7 +430,9 @@ export default function TrainPage() {
           <GraduationCap className="text-emerald-300" size={28} />
           Train
         </h1>
-        <p className="text-sm text-[var(--text-muted)] mt-1">{plan.greeting}</p>
+        <p className="text-sm text-[var(--text-muted)] mt-1">
+          {plan?.greeting || "Puzzles, storm, and a coach plan from your games."}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -447,7 +462,9 @@ export default function TrainPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="section-title">Today&apos;s living plan</div>
-              <div className="font-semibold mt-1">Focus: {plan.focus}</div>
+              <div className="font-semibold mt-1">
+                Focus: {plan?.focus || "Reading your games…"}
+              </div>
             </div>
             <span className="chip !cursor-default">
               <Flame size={14} className="text-orange-300" />
@@ -458,7 +475,7 @@ export default function TrainPage() {
             <span style={{ width: `${weeklyPct}%` }} />
           </div>
           <p className="text-xs text-[var(--text-dim)]">
-            Weekly minutes {plan.weeklyDoneMinutes}/{plan.weeklyGoalMinutes}
+            Weekly minutes {plan?.weeklyDoneMinutes ?? 0}/{plan?.weeklyGoalMinutes ?? 45}
           </p>
           <div className="grid sm:grid-cols-3 gap-2">
             <Link href="/train?mode=rush" className="btn btn-secondary justify-start">

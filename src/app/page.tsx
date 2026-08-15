@@ -6,6 +6,7 @@ import {
   Check,
   Crosshair,
   GraduationCap,
+  Route,
   Sparkles,
   Swords,
   Wrench,
@@ -13,6 +14,7 @@ import {
 import {
   HomeEmailCapture,
   HomeImportHub,
+  HomeLoop,
 } from "@/components/home/HomeClientWidgets";
 import { faqJsonLd, pageMeta } from "@/lib/seo";
 
@@ -31,6 +33,12 @@ export const metadata = pageMeta({
 });
 
 const PRODUCTS = [
+  {
+    href: "/journey",
+    title: "Your journey",
+    body: "Learn → Play → Analyze → Improve → Compete → Prepare → Master. One loop from your games.",
+    icon: Route,
+  },
   {
     href: "/",
     title: "Free Game Review",
@@ -118,9 +126,14 @@ export default function HomePage() {
           </p>
         </div>
 
+        <HomeLoop />
         <HomeImportHub />
 
         <div className="flex flex-wrap justify-center gap-2">
+          <Link href="/journey" prefetch className="btn btn-secondary !text-sm">
+            <Route size={16} />
+            Your journey
+          </Link>
           <Link href="/review" prefetch className="btn btn-secondary !text-sm">
             <Sparkles size={16} />
             Open Game Review
@@ -250,6 +263,7 @@ export default function HomePage() {
         <div>
           <div className="section-title mb-2">Aether extras</div>
           <ul className="space-y-1.5 text-[var(--text-muted)]">
+            <li><Link href="/journey" className="hover:text-white">Journey</Link></li>
             <li><Link href="/scout" className="hover:text-white">Scout</Link></li>
             <li><Link href="/play/live" className="hover:text-white">Live multiplayer</Link></li>
             <li><Link href="/news" className="hover:text-white">News</Link></li>

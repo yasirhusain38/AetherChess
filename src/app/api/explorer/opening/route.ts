@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
   const source = searchParams.get("source") || "lichess"; // lichess | masters
   const player = searchParams.get("player"); // optional player explorer
   const color = searchParams.get("color") || "white";
+  const since = searchParams.get("since") || "";
+  const until = searchParams.get("until") || "";
 
   try {
     let url: string;
@@ -30,7 +32,9 @@ export async function GET(req: NextRequest) {
       const u = new URL("https://explorer.lichess.ovh/masters");
       if (fen) u.searchParams.set("fen", fen);
       if (play) u.searchParams.set("play", play);
-      u.searchParams.set("topGames", "3");
+      if (since) u.searchParams.set("since", since);
+      if (until) u.searchParams.set("until", until);
+      u.searchParams.set("topGames", "4");
       url = u.toString();
     } else {
       const u = new URL("https://explorer.lichess.ovh/lichess");
@@ -81,6 +85,7 @@ export async function GET(req: NextRequest) {
         ),
         opening: data.opening ?? null,
         topGames: data.topGames ?? [],
+        recentGames: data.recentGames ?? [],
       },
       {
         headers: {

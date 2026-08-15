@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Aether</title>
+    <style>
+      body { font: 13px/1.4 system-ui, sans-serif; width: 280px; margin: 0; padding: 12px; background: #0d1117; color: #f0f3f6; }
+      a, button { display: block; width: 100%; margin: 6px 0; padding: 8px; border-radius: 8px; border: 0; background: #81b64c; color: #061018; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+      input { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 8px; border-radius: 8px; border: 1px solid #333; background: #161b22; color: #fff; }
+      p { color: #8b949e; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <strong>Aether Chess</strong>
+    <p>Open review or Scout. Load this unpacked folder in chrome://extensions (Developer mode).</p>
+    <input id="fen" placeholder="FEN (optional)" />
+    <input id="who" placeholder="Opponent username" />
+    <button id="review">Review on Aether</button>
+    <button id="scout">Scout opponent</button>
+    <a href="https://aether-chess.vercel.app/play" target="_blank" rel="noreferrer">Play</a>
+    <script src="popup.js"></script>
+  </body>
+</html>

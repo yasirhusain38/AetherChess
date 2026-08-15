@@ -36,8 +36,20 @@ export async function GET(
     });
   }
 
+  const caller = url.searchParams.get("playerId");
+  const publicRoom = {
+    ...room,
+    white: room.white
+      ? { ...room.white, id: caller && room.white.id === caller ? room.white.id : "hidden" }
+      : null,
+    black: room.black
+      ? { ...room.black, id: caller && room.black.id === caller ? room.black.id : "hidden" }
+      : null,
+    spectators: (room.spectators || []).map((s) => ({ ...s, id: "hidden" })),
+  };
+
   return NextResponse.json({
-    room,
+    room: publicRoom,
     rev: room.rev,
     spectators: room.spectators?.length || 0,
   });

@@ -47,7 +47,7 @@ export function EngagementBar() {
           title="Loss aversion: don't break your streak"
         >
           <Flame size={14} className={streakAtRisk ? "text-rose-400" : ""} />
-          {e.streak} day streak
+          {e.streak > 0 ? `${e.streak} day streak` : "No streak yet"}
           {streakAtRisk && <span className="font-normal text-rose-300">· play today to keep it</span>}
         </div>
 

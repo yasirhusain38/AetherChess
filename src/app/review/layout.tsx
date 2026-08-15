@@ -1,3 +1,4 @@
+import { PiecePreloadLinks } from "@/components/chess/preloadPieces";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
@@ -13,5 +14,10 @@ export const metadata = pageMeta({
 });
 
 export default function ReviewLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <PiecePreloadLinks />
+      {children}
+    </>
+  );
 }

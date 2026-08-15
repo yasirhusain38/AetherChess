@@ -1,3 +1,5 @@
+import { lsGet, lsSet } from "@/lib/storage/scope";
+
 const KEY = "aether.repertoire.v1";
 
 export interface RepertoireLine {
@@ -23,14 +25,14 @@ export interface RepertoireBook {
 function read(): RepertoireBook[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "[]") as RepertoireBook[];
+    return JSON.parse(lsGet(KEY) || "[]") as RepertoireBook[];
   } catch {
     return [];
   }
 }
 
 function write(books: RepertoireBook[]) {
-  localStorage.setItem(KEY, JSON.stringify(books.slice(0, 12)));
+  lsSet(KEY, JSON.stringify(books.slice(0, 12)));
 }
 
 export function listRepertoires(): RepertoireBook[] {

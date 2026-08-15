@@ -6,6 +6,7 @@ import { Chess } from "chess.js";
 import type { Puzzle } from "@/lib/puzzles";
 import { listGames, type SavedGame } from "@/lib/storage";
 import { classifyGame } from "@/lib/chess/analysis";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 const KEY = "aether.personalPuzzles.v1";
 const RATING_KEY = "aether.puzzleRating.v1";
@@ -29,7 +30,7 @@ export function loadPuzzleRating(): PuzzleRatingState {
     return { rating: 1200, rd: 350, games: 0, history: [] };
   }
   try {
-    const raw = localStorage.getItem(RATING_KEY);
+    const raw = lsGet(RATING_KEY);
     if (!raw) return { rating: 1200, rd: 350, games: 0, history: [] };
     return { rating: 1200, rd: 350, games: 0, history: [], ...JSON.parse(raw) };
   } catch {
@@ -49,7 +50,7 @@ export function applyPuzzleResult(solved: boolean, puzzleRating = 1200): PuzzleR
   cur.history.unshift({ at: Date.now(), rating: cur.rating, delta });
   cur.history = cur.history.slice(0, 60);
   if (typeof window !== "undefined") {
-    localStorage.setItem(RATING_KEY, JSON.stringify(cur));
+    lsSet(RATING_KEY, JSON.stringify(cur));
   }
   return cur;
 }
@@ -57,7 +58,7 @@ export function applyPuzzleResult(solved: boolean, puzzleRating = 1200): PuzzleR
 export function loadPersonalPuzzles(): PersonalPuzzle[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = lsGet(KEY);
     if (!raw) return [];
     return JSON.parse(raw) as PersonalPuzzle[];
   } catch {
@@ -67,7 +68,7 @@ export function loadPersonalPuzzles(): PersonalPuzzle[] {
 
 function savePersonalPuzzles(list: PersonalPuzzle[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0, 500)));
+  lsSet(KEY, JSON.stringify(list.slice(0, 500)));
 }
 
 /** Map analysis class → motif tag */

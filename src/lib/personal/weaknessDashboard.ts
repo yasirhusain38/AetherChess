@@ -53,7 +53,7 @@ function phaseOfPly(i: number, n: number): keyof PhaseAcc {
   return "middlegame";
 }
 
-export function buildWeaknessDashboard(maxGames = 80): WeaknessDashboard {
+export function buildWeaknessDashboard(maxGames = 40): WeaknessDashboard {
   const games = listGames().slice(0, maxGames);
   const phaseBuckets: PhaseAcc = { opening: [], middlegame: [], endgame: [] };
   const accuracyTrend: WeaknessDashboard["accuracyTrend"] = [];

@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { Shell } from "@/components/layout/Shell";
-import { PiecePreloadLinks } from "@/components/chess/preloadPieces";
 import { organizationJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -82,7 +81,6 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <PiecePreloadLinks />
         <link rel="dns-prefetch" href="https://api.chess.com" />
         <link rel="dns-prefetch" href="https://lichess.org" />
         <link rel="preconnect" href={SITE_URL} />
@@ -90,7 +88,7 @@ export default function RootLayout({
       <body className="min-h-full">
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("aether.settings.v1");if(t){var s=JSON.parse(t);if(s.colorScheme==="light")document.documentElement.setAttribute("data-theme","light")}}catch(e){}`,
+            __html: `try{var o=localStorage.getItem("aether.owner.v1")||"anon";var k="aether.settings.v1";var t=o&&o!=="anon"?localStorage.getItem(k+"::"+o):null;if(!t)t=localStorage.getItem(k);if(t){var s=JSON.parse(t);if(s.colorScheme==="light")document.documentElement.setAttribute("data-theme","light")}}catch(e){}`,
           }}
         />
         <script

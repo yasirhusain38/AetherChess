@@ -9,6 +9,7 @@ import { ENDGAME_DRILLS, type EndgameDrill } from "@/lib/endgame/positions";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { playSound } from "@/lib/chess/sound";
 import { cn } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 type Tb = {
   category?: string;
@@ -37,7 +38,7 @@ export default function EndgameTrainerPage() {
 
   useEffect(() => {
     try {
-      setMastery(JSON.parse(localStorage.getItem("aether.endgame.mastery") || "{}"));
+      setMastery(JSON.parse(lsGet("aether.endgame.mastery") || "{}"));
     } catch {
       /* */
     }
@@ -81,14 +82,14 @@ export default function EndgameTrainerPage() {
         setMsg("Converted. Mastered.");
         const next = { ...mastery, [drill.id]: true };
         setMastery(next);
-        localStorage.setItem("aether.endgame.mastery", JSON.stringify(next));
+        lsSet("aether.endgame.mastery", JSON.stringify(next));
       } else setMsg("Mated — that was a draw task.");
     } else if (c.isDraw()) {
       setMsg(drill.goal === "draw" ? "Hold successful." : "Drawn — keep converting.");
       if (drill.goal === "draw") {
         const next = { ...mastery, [drill.id]: true };
         setMastery(next);
-        localStorage.setItem("aether.endgame.mastery", JSON.stringify(next));
+        lsSet("aether.endgame.mastery", JSON.stringify(next));
       }
     }
     return true;

@@ -5,6 +5,7 @@ import { Chess } from "chess.js";
 import { Compass, Loader2, RotateCcw, User } from "lucide-react";
 import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { walkOpening } from "@/lib/chess/openings";
+import { personalAt } from "@/lib/openings/personalExplorer";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,8 @@ export function OpeningExplorer({
   const [rating, setRating] = useState("");
   const [player, setPlayer] = useState("");
   const [playerMode, setPlayerMode] = useState(false);
+  const [mineMode, setMineMode] = useState(false);
+  const [year, setYear] = useState("");
   const [data, setData] = useState<ExplorerData | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -105,6 +108,7 @@ export function OpeningExplorer({
   }, [moves]);
 
   const local = useMemo(() => walkOpening(moves), [moves]);
+  const mine = useMemo(() => (mineMode ? personalAt(moves) : null), [mineMode, moves]);
 
   const playUci = useCallback((uci: string, sanHint?: string) => {
     const c = new Chess(fen);
@@ -143,6 +147,10 @@ export function OpeningExplorer({
   }, [fen, onFenChange]);
 
   useEffect(() => {
+    if (mineMode) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     const run = async () => {
       setLoading(true);
@@ -155,6 +163,10 @@ export function OpeningExplorer({
         if (rating) {
           // Lichess expects comma bands; pass single band and higher is handled by API as exact buckets
           q.set("ratings", rating);
+        }
+        if (year && source === "masters") {
+          q.set("since", year);
+          q.set("until", String(Number(year) + 1));
         }
         if (playerMode && player.trim()) {
           q.set("player", player.trim());
@@ -196,7 +208,7 @@ export function OpeningExplorer({
     return () => {
       cancelled = true;
     };
-  }, [fen, source, speed, rating, playerMode, player, local]);
+  }, [fen, source, speed, rating, playerMode, player, local, year]);
 
   const total = (data?.white || 0) + (data?.draws || 0) + (data?.black || 0);
 
@@ -255,6 +267,7 @@ export function OpeningExplorer({
               onClick={() => {
                 setSource("lichess");
                 setPlayerMode(false);
+                setMineMode(false);
               }}
             >
               Lichess
@@ -265,16 +278,30 @@ export function OpeningExplorer({
               onClick={() => {
                 setSource("masters");
                 setPlayerMode(false);
+                setMineMode(false);
               }}
             >
               Masters
             </button>
             <button
               type="button"
-              className={cn("chip !text-xs", playerMode && "chip-active")}
-              onClick={() => setPlayerMode(true)}
+              className={cn("chip !text-xs", playerMode && !mineMode && "chip-active")}
+              onClick={() => {
+                setPlayerMode(true);
+                setMineMode(false);
+              }}
             >
               <User size={12} /> Player
+            </button>
+            <button
+              type="button"
+              className={cn("chip !text-xs", mineMode && "chip-active")}
+              onClick={() => {
+                setMineMode(true);
+                setPlayerMode(false);
+              }}
+            >
+              My games
             </button>
           </div>
 
@@ -287,7 +314,92 @@ export function OpeningExplorer({
             />
           )}
 
-          {!playerMode && source === "lichess" && (
+          {source === "masters" && !mineMode && !playerMode && (
+            <div className="flex flex-wrap gap-1.5">
+              {["", "2018", "2020", "2022", "2024"].map((y) => (
+                <button
+                  key={y || "all-y"}
+                  type="button"
+                  className={cn("chip !text-xs", year === y && "chip-active")}
+                  onClick={() => setYear(y)}
+                >
+                  {y ? `${y}+` : "All years"}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {mineMode && mine && (
+            <div className="space-y-3 text-xs">
+              <p className="text-[var(--text-muted)]">
+                {mine.games} of your games reached this position. Stats are from your PGN only —
+                not a master database loaded in the browser.
+              </p>
+              {mine.repertoire.length > 0 && (
+                <div>
+                  <div className="section-title mb-1">My repertoire (volume)</div>
+                  {mine.repertoire.slice(0, 5).map((r) => (
+                    <div key={r.name} className="flex justify-between gap-2 py-0.5">
+                      <span>{r.name}</span>
+                      <span className="font-mono text-[var(--text-dim)]">
+                        {r.score}% · {r.games}g
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {mine.deviations.length > 0 && (
+                <div>
+                  <div className="section-title mb-1">Common deviations</div>
+                  {mine.deviations.map((d) => (
+                    <div key={d.played} className="text-[var(--text-muted)]">
+                      Book {d.expected} · you also play {d.played} ({d.count})
+                    </div>
+                  ))}
+                </div>
+              )}
+              {mine.lossSpots.length > 0 && (
+                <div>
+                  <div className="section-title mb-1">Where you lose most</div>
+                  {mine.lossSpots.map((s) => (
+                    <button
+                      key={s.name}
+                      type="button"
+                      className="block w-full text-left text-[var(--text-muted)] hover:text-white"
+                      onClick={() => setMoves(s.sans)}
+                    >
+                      {s.name} · {s.losses} losses
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="max-h-[240px] overflow-y-auto divide-y divide-white/5 border border-white/5 rounded-xl">
+                {mine.moves.length === 0 && (
+                  <p className="p-3 text-[var(--text-dim)]">No personal games in this position yet.</p>
+                )}
+                {mine.moves.map((m) => (
+                  <button
+                    key={m.san}
+                    type="button"
+                    className="w-full text-left px-3 py-2 hover:bg-white/5"
+                    onClick={() => setMoves((prev) => [...prev, m.san])}
+                  >
+                    <div className="flex justify-between font-mono">
+                      <span className="text-white">{m.san}</span>
+                      <span className="text-[var(--text-dim)]">
+                        {m.score}% · {m.games}g
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[var(--text-dim)]">
+                      {m.wins}W {m.draws}D {m.losses}L
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!playerMode && !mineMode && source === "lichess" && (
             <>
               <div className="flex flex-wrap gap-1.5">
                 {SPEEDS.map((s) => (
@@ -326,7 +438,7 @@ export function OpeningExplorer({
             )}
           </div>
 
-          {total > 0 && (
+          {!mineMode && total > 0 && (
             <div className="space-y-1">
               <Bar w={data!.white} d={data!.draws} b={data!.black} />
               <div className="flex justify-between text-[10px] font-mono text-[var(--text-dim)]">
@@ -344,7 +456,7 @@ export function OpeningExplorer({
             </p>
           )}
 
-          <div className="max-h-[360px] overflow-y-auto divide-y divide-white/5 border border-white/5 rounded-xl">
+          {!mineMode && <div className="max-h-[360px] overflow-y-auto divide-y divide-white/5 border border-white/5 rounded-xl">
             {(data?.moves || []).length === 0 && !loading && (
               <p className="p-3 text-xs text-[var(--text-dim)]">No moves in database for this position.</p>
             )}
@@ -376,7 +488,7 @@ export function OpeningExplorer({
                   </button>
                 );
               })}
-          </div>
+          </div>}
         </div>
       </div>
     </div>

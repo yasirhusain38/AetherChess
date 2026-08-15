@@ -6,6 +6,7 @@ import { Trophy, Users, Zap } from "lucide-react";
 import { getRatings } from "@/lib/chess/rating";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { cn, formatRating } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 type Standing = {
   id: string;
@@ -53,7 +54,7 @@ export default function ArenaPage() {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("aether.arena.joined");
+      const raw = lsGet("aether.arena.joined");
       if (raw) setJoined(JSON.parse(raw));
     } catch {
       /* */
@@ -79,7 +80,7 @@ export default function ArenaPage() {
       if (!r.ok) throw new Error(d.error || "Join failed");
       const next = { ...joined, [arenaId]: d.playerId as string };
       setJoined(next);
-      localStorage.setItem("aether.arena.joined", JSON.stringify(next));
+      lsSet("aether.arena.joined", JSON.stringify(next));
       setMsg(`Joined ${d.arena.name}`);
       await load();
     } catch (e) {

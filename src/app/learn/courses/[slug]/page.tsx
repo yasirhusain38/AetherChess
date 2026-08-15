@@ -9,6 +9,7 @@ import { getCourse } from "@/lib/learn/courses";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { matchPuzzleSan } from "@/lib/puzzles";
 import { playSound } from "@/lib/chess/sound";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 export default function CourseRunnerPage() {
   const params = useParams<{ slug: string }>();
@@ -51,11 +52,8 @@ export default function CourseRunnerPage() {
     if (step + 1 >= course.steps.length) {
       setDone(true);
       try {
-        const raw = JSON.parse(localStorage.getItem("aether.courses.done") || "[]") as string[];
-        localStorage.setItem(
-          "aether.courses.done",
-          JSON.stringify([...new Set([...raw, course.slug])]),
-        );
+        const raw = JSON.parse(lsGet("aether.courses.done") || "[]") as string[];
+        lsSet("aether.courses.done", JSON.stringify([...new Set([...raw, course.slug])]));
       } catch {
         /* */
       }

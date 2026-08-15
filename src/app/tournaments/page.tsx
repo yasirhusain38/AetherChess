@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { Trophy, Swords, Bot } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
-import { BOT_PRESETS, pickBotMove, type BotConfig } from "@/lib/chess/bot";
-import { engineMove } from "@/lib/chess/engine";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
+import { BOT_PRESETS, type BotConfig } from "@/lib/chess/bot";
+import { lazyEngineMove, lazyPickBotMove } from "@/lib/chess/botLazy";
 import { soundFromSan } from "@/lib/chess/sound";
+import { buildPgn } from "@/lib/chess/pgn";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { applyGameResult, categoryFromTimeControl, getRatings } from "@/lib/chess/rating";
+import { bumpStats, saveGame } from "@/lib/storage";
 import { cn, formatRating } from "@/lib/utils";
 
 type Phase = "lobby" | "playing" | "between" | "done";
@@ -45,8 +47,13 @@ export default function TournamentsPage() {
   const [playerColor, setPlayerColor] = useState<"w" | "b">("w");
   const [whiteMs, setWhiteMs] = useState(180_000);
   const [blackMs, setBlackMs] = useState(180_000);
+  const [lastSavedId, setLastSavedId] = useState<string | null>(null);
   const tickRef = useRef<number | null>(null);
   const historyRef = useRef<string[]>([]);
+  const turnRef = useRef<"w" | "b">("w");
+  const lastClockPaint = useRef(0);
+  const whiteMsRef = useRef(180_000);
+  const blackMsRef = useRef(180_000);
 
   const bots = useMemo(() => Object.entries(BOT_PRESETS), []);
 
@@ -104,6 +111,8 @@ export default function TournamentsPage() {
     setLastMove(null);
     setWhiteMs(180_000 + 2_000);
     setBlackMs(180_000);
+    whiteMsRef.current = 182_000;
+    blackMsRef.current = 180_000;
     setPhase("playing");
     setStatus(
       nextRound % 2 === 1
@@ -148,50 +157,87 @@ export default function TournamentsPage() {
         score: youScore as 0 | 0.5 | 1,
         oppName: opp?.name ?? "Bot",
       });
+
+      const youName = settings.displayName || "You";
+      const white = youAreWhite ? youName : opp?.name || "Bot";
+      const black = youAreWhite ? opp?.name || "Bot" : youName;
+      try {
+        const pgn = buildPgn({
+          moves: historyRef.current,
+          white,
+          black,
+          result,
+          event: EVENT.name,
+          timeControl: EVENT.timeControl,
+        });
+        const saved = saveGame({
+          pgn,
+          result,
+          white,
+          black,
+          timeControl: EVENT.timeControl,
+          mode: "bot",
+        });
+        setLastSavedId(saved.id);
+        bumpStats({
+          gamesPlayed: 1,
+          wins: youScore === 1 ? 1 : 0,
+          losses: youScore === 0 ? 1 : 0,
+          draws: youScore === 0.5 ? 1 : 0,
+        });
+      } catch {
+        /* storage */
+      }
     },
-    [playerColor, opp],
+    [playerColor, opp, settings.displayName],
   );
 
   const fenRef = useRef(fen);
   const phaseRef = useRef(phase);
   useEffect(() => {
     fenRef.current = fen;
+    try {
+      turnRef.current = new Chess(fen).turn();
+    } catch {
+      /* keep */
+    }
   }, [fen]);
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+  useEffect(() => {
+    whiteMsRef.current = whiteMs;
+  }, [whiteMs]);
+  useEffect(() => {
+    blackMsRef.current = blackMs;
+  }, [blackMs]);
 
-  // clocks — do not depend on fen (avoids thrashing bot timers)
+  // clocks — paint every 250ms (100ms only in last 10s)
   useEffect(() => {
     if (phase !== "playing") {
       if (tickRef.current) window.clearInterval(tickRef.current);
       return;
     }
     if (tickRef.current) window.clearInterval(tickRef.current);
+    lastClockPaint.current = 0;
     tickRef.current = window.setInterval(() => {
       if (phaseRef.current !== "playing") return;
-      let turn: "w" | "b" = "w";
-      try {
-        turn = new Chess(fenRef.current).turn();
-      } catch {
+      const turn = turnRef.current;
+      const next = (turn === "w" ? whiteMsRef.current : blackMsRef.current) - 100;
+      if (turn === "w") whiteMsRef.current = Math.max(0, next);
+      else blackMsRef.current = Math.max(0, next);
+      if (next <= 0) {
+        if (turn === "w") setWhiteMs(0);
+        else setBlackMs(0);
+        finishRound(turn === "w" ? "0-1" : "1-0", turn === "w" ? "Black wins on time." : "White wins on time.");
         return;
       }
-      if (turn === "w") {
-        setWhiteMs((ms) => {
-          if (ms <= 100) {
-            finishRound("0-1", "Black wins on time.");
-            return 0;
-          }
-          return ms - 100;
-        });
-      } else {
-        setBlackMs((ms) => {
-          if (ms <= 100) {
-            finishRound("1-0", "White wins on time.");
-            return 0;
-          }
-          return ms - 100;
-        });
+      const low = whiteMsRef.current < 10_000 || blackMsRef.current < 10_000;
+      const now = performance.now();
+      if (low || now - lastClockPaint.current >= 250) {
+        lastClockPaint.current = now;
+        if (turn === "w") setWhiteMs(whiteMsRef.current);
+        else setBlackMs(blackMsRef.current);
       }
     }, 100);
     return () => {
@@ -213,6 +259,7 @@ export default function TournamentsPage() {
     let cancelled = false;
     const botTurn = pos.turn();
     const t = window.setTimeout(() => {
+      void (async () => {
       if (cancelled || phaseRef.current !== "playing") return;
       let current: Chess;
       try {
@@ -222,12 +269,9 @@ export default function TournamentsPage() {
       }
       if (current.isGameOver() || current.turn() === playerColor) return;
       const currentFen = current.fen();
-      let move = pickBotMove(currentFen, botConfig);
-      try {
-        move = engineMove(currentFen, 1) ?? move;
-      } catch {
-        /* keep style bot */
-      }
+      let move =
+        (await lazyPickBotMove(currentFen, botConfig)) ??
+        (await lazyEngineMove(currentFen, 1));
       if (!move || cancelled) return;
       const next = new Chess(currentFen);
       try {
@@ -240,20 +284,26 @@ export default function TournamentsPage() {
       }
       setFen(next.fen());
       setHistory((h) => {
-        const nh = [...h, move!.san];
+        const nh = [...h, move!.san || ""];
         historyRef.current = nh;
         return nh;
       });
       setLastMove({ from: move.from, to: move.to });
-      soundFromSan(move.san, settings.sound);
-      if (botTurn === "w") setWhiteMs((ms) => ms + 2000);
-      else setBlackMs((ms) => ms + 2000);
+      soundFromSan(move.san || "", settings.sound);
+      if (botTurn === "w") {
+        whiteMsRef.current += 2000;
+        setWhiteMs(whiteMsRef.current);
+      } else {
+        blackMsRef.current += 2000;
+        setBlackMs(blackMsRef.current);
+      }
 
       if (next.isCheckmate()) {
         finishRound(next.turn() === "w" ? "0-1" : "1-0", "Checkmate.");
       } else if (next.isDraw()) {
         finishRound("1/2-1/2", "Draw.");
       }
+      })();
     }, 400 + Math.random() * 500);
 
     return () => {
@@ -277,8 +327,13 @@ export default function TournamentsPage() {
       });
       setLastMove({ from: moved.from, to: moved.to });
       soundFromSan(moved.san, settings.sound);
-      if (playerColor === "w") setWhiteMs((ms) => ms + 2000);
-      else setBlackMs((ms) => ms + 2000);
+      if (playerColor === "w") {
+        whiteMsRef.current += 2000;
+        setWhiteMs(whiteMsRef.current);
+      } else {
+        blackMsRef.current += 2000;
+        setBlackMs(blackMsRef.current);
+      }
 
       if (c.isCheckmate()) {
         finishRound(c.turn() === "w" ? "0-1" : "1-0", "Checkmate!");
@@ -378,6 +433,11 @@ export default function TournamentsPage() {
                     <button type="button" className="btn btn-primary" onClick={pairNext}>
                       {round === 0 ? "Start round 1" : round >= EVENT.rounds ? "Finish" : "Next round"}
                     </button>
+                    {lastSavedId && (
+                      <Link href={`/review?game=${lastSavedId}`} className="btn btn-secondary">
+                        Review last game
+                      </Link>
+                    )}
                     {round > 0 && round < EVENT.rounds && (
                       <button
                         type="button"
@@ -400,6 +460,14 @@ export default function TournamentsPage() {
                     <button type="button" className="btn btn-primary" onClick={() => setPhase("lobby")}>
                       Back to events
                     </button>
+                    {lastSavedId && (
+                      <Link href={`/review?game=${lastSavedId}`} className="btn btn-secondary">
+                        Review last game
+                      </Link>
+                    )}
+                    <Link href="/journey" className="btn btn-ghost">
+                      Journey
+                    </Link>
                   </div>
                 )}
               </>

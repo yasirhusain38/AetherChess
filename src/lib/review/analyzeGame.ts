@@ -12,6 +12,7 @@ import {
   toWhiteCp,
   type EngineInfo,
 } from "@/lib/engine/stockfishClient";
+import { parseClkRemaining, spentFromRemaining } from "@/lib/review/timeIntel";
 
 export interface AnalyzeProgress {
   ply: number;
@@ -148,6 +149,8 @@ export async function analyzeGamePgn(
   }
   const history = chess.history({ verbose: true });
   chess.reset();
+  const clkRemain = parseClkRemaining(pgn);
+  const clkSpent = clkRemain.length >= Math.min(6, history.length) ? spentFromRemaining(clkRemain) : [];
 
   const sf = getStockfish();
   opts.onProgress?.({
@@ -276,7 +279,7 @@ export async function analyzeGamePgn(
       isBook: grade === "book",
       comment: commentForGrade(grade, played.san),
       phase,
-      timeSpentMs: 2000 + (i % 5) * 800,
+      timeSpentMs: clkSpent[i] ?? undefined,
     });
 
     prevWhiteCp = afterWhiteCp;
@@ -321,6 +324,9 @@ export async function analyzeGamePgnFallback(pgn: string): Promise<GameReviewRes
   }
   const verbose = chess.history({ verbose: true });
   chess.reset();
+  const clkRemainFb = parseClkRemaining(pgn);
+  const clkSpentFb =
+    clkRemainFb.length >= Math.min(6, verbose.length) ? spentFromRemaining(clkRemainFb) : [];
   const moves: ReviewMove[] = [];
   const evalGraph = [0];
   const mapGrade = (c: string): SigmaGrade => {
@@ -372,7 +378,7 @@ export async function analyzeGamePgnFallback(pgn: string): Promise<GameReviewRes
       isBook: grade === "book",
       comment: m.comment,
       phase: phaseOfPly(i, summary.moves.length),
-      timeSpentMs: 1500 + (i % 7) * 500,
+      timeSpentMs: clkSpentFb[i],
     });
     evalGraph.push(m.evalAfter ?? 0);
   });

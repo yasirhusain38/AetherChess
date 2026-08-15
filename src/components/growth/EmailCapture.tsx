@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Mail } from "lucide-react";
 import { loadEngagement } from "@/lib/engagement";
+import { lsGet } from "@/lib/storage/scope";
 
 export function EmailCapture({ compact }: { compact?: boolean }) {
   const [email, setEmail] = useState("");
@@ -15,7 +16,7 @@ export function EmailCapture({ compact }: { compact?: boolean }) {
     setStatus(null);
     try {
       const eng = loadEngagement();
-      const code = localStorage.getItem("aether.friendCode") || undefined;
+      const code = lsGet("aether.friendCode") || undefined;
       const r = await fetch("/api/email/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail, RefreshCw, Swords } from "lucide-react";
 import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { cn } from "@/lib/utils";
+import { getMpPlayerId } from "@/lib/identity/player";
 
 type DailyGame = {
   id: string;
@@ -25,8 +26,7 @@ export default function DailyInboxPage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const pid =
-      typeof window !== "undefined" ? localStorage.getItem("aether.mp.playerId") : null;
+    const pid = typeof window !== "undefined" ? getMpPlayerId() : null;
     if (!pid) {
       setGames([]);
       setLoading(false);

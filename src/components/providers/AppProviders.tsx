@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { SessionProvider } from "@/components/auth/SessionProvider";
+import { IdentityBinder } from "@/components/providers/IdentityBinder";
 import { ThemeSync } from "@/components/providers/ThemeSync";
 
 /** Deferred chrome — not needed for first contentful paint */
@@ -21,6 +22,7 @@ const InstallBanner = dynamic(
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
+      <IdentityBinder />
       <ThemeSync />
       {children}
       <RegisterSW />

@@ -35,3 +35,12 @@ export function HomeImportHub() {
 export function HomeEmailCapture() {
   return <EmailCapture />;
 }
+
+const AetherLoop = dynamic(
+  () => import("@/components/home/AetherLoop").then((m) => m.AetherLoop),
+  { ssr: false },
+);
+
+export function HomeLoop() {
+  return <AetherLoop />;
+}

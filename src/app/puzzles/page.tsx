@@ -10,6 +10,7 @@ import { schedulePuzzle } from "@/lib/puzzles/spaced";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { bumpStats } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 // Client page — metadata lives in layout.tsx
 
@@ -30,7 +31,7 @@ export default function PuzzlesPage() {
   useEffect(() => {
     setRating(loadPuzzleRating().rating);
     try {
-      setBestStreak(Number(localStorage.getItem("aether.puzzleStreakBest") || 0));
+      setBestStreak(Number(lsGet("aether.puzzleStreakBest") || 0));
     } catch {
       /* */
     }
@@ -69,7 +70,7 @@ export default function PuzzlesPage() {
           const n = s + 1;
           setBestStreak((b) => {
             const nb = Math.max(b, n);
-            localStorage.setItem("aether.puzzleStreakBest", String(nb));
+            lsSet("aether.puzzleStreakBest", String(nb));
             return nb;
           });
           return n;
@@ -130,7 +131,13 @@ export default function PuzzlesPage() {
           <Timer size={14} /> Storm
         </Link>
         <Link href="/train?mode=rush" className="chip">
-          <Zap size={14} /> Rush
+          <Zap size={14} /> Rush / Racer
+        </Link>
+        <Link href="/train/retry" className="chip">
+          Retry mistakes
+        </Link>
+        <Link href="/train/battle" className="chip">
+          Battle
         </Link>
         <Link href="/train?mode=mine" className="chip">
           From your games

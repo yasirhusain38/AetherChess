@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { GradeGlyph } from "./FrogCoach";
 import { gradeLabel, gradeTone } from "@/lib/review/classify";
+import { explainMove } from "@/lib/review/explainMove";
+import { addRetry } from "@/lib/training/retryQueue";
 import type { GameReviewResult, ReviewMove } from "@/lib/review/types";
+import { CoachPanel } from "./CoachPanel";
 import { cn } from "@/lib/utils";
 
 const BAD_GRADES = new Set(["clown", "miss", "mistake", "bad", "strange", "inaccuracy"]);
@@ -30,6 +33,8 @@ export function AnalysisTab({
   const [explorerLoading, setExplorerLoading] = useState(false);
   const current: ReviewMove | null =
     cursor > 0 ? result.moves[cursor - 1] ?? null : null;
+  const historySans = result.moves.map((m) => m.san);
+  const lesson = current ? explainMove(current, historySans) : null;
 
   const fenForExplorer = current?.fenAfter || result.moves[0]?.fenBefore || "";
 
@@ -88,13 +93,17 @@ export function AnalysisTab({
               </div>
             </div>
           </div>
-          {explainOpen && (
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              {current.comment}
-              {current.bestMoveSan && current.bestMoveSan !== current.san
-                ? ` Best was ${current.bestMoveSan}.`
-                : ""}
-            </p>
+          {explainOpen && lesson && (
+            <div className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+              <p>{current.comment}</p>
+              <p>{lesson.whatChanged}</p>
+              <p>{lesson.why}</p>
+              <p>{lesson.threat}</p>
+              <p>{lesson.alternative}</p>
+              <p>{lesson.tactic}</p>
+              <p>{lesson.strategy}</p>
+              <p className="text-amber-200/90">{lesson.lesson}</p>
+            </div>
           )}
           <div className="flex flex-wrap gap-2">
             <button
@@ -112,7 +121,26 @@ export function AnalysisTab({
             >
               {explainOpen ? "Hide note" : "Explain"}
             </button>
+            {current.bestMoveSan && current.bestMoveSan !== current.san && (
+              <button
+                type="button"
+                className="btn btn-ghost !py-1.5 !text-xs"
+                onClick={() => {
+                  addRetry({
+                    fen: current.fenBefore,
+                    expectedSan: current.bestMoveSan!,
+                    playedSan: current.san,
+                    grade: current.grade,
+                    lesson: lesson?.lesson || `Find better than ${current.san}`,
+                    sourceGame: result.id,
+                  });
+                }}
+              >
+                Save as retry
+              </button>
+            )}
           </div>
+          <CoachPanel move={current} historySans={historySans} />
           {current.pv.length > 0 && (
             <div className="text-[11px] font-mono text-[var(--text-dim)] break-all">
               Engine line (Multi-PV): {current.pv.slice(0, 12).join(" ")}

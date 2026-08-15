@@ -42,8 +42,11 @@ export default function TwinLadderPage() {
             Twin Bot ladder
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
-            Clone styles from Scout, play them on demand, and track a private W/L board — a loop
-            no generic puzzle site has.
+            Behavioral simulation from repertoire stats — not a perfect reproduction of a human.
+            Play them on demand and track a private W/L board.
+          </p>
+          <p className="text-xs text-amber-300 mt-1">
+            Honest label: Twin is a style model (openings + aggression), not their mind.
           </p>
         </div>
         <Link href="/scout" className="btn btn-secondary !text-sm">

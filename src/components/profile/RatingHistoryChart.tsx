@@ -11,6 +11,9 @@ const COLORS: Record<string, string> = {
   rapid: "#60a5fa",
   classical: "#a78bfa",
   daily: "#f472b6",
+  tactics: "#fb923c",
+  calculation: "#22d3ee",
+  endgame: "#c084fc",
   puzzles: "#fb7185",
 };
 

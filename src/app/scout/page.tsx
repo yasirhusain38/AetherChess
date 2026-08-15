@@ -41,7 +41,7 @@ type SourceMode = "chesscom" | "lichess" | "auto" | "demo";
 
 export default function ScoutPage() {
   const router = useRouter();
-  const [query, setQuery] = useState("hikaru");
+  const [query, setQuery] = useState("");
   const [source, setSource] = useState<SourceMode>("chesscom");
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<ScoutReport | null>(null);
@@ -184,21 +184,25 @@ export default function ScoutPage() {
         }
       }
 
+      if (source !== "demo" && (!profile || games.length === 0)) {
+        setError(
+          fetchError ||
+            `Could not load public games for “${cleaned}”. Check the spelling, or switch to Demo.`,
+        );
+        setDataMode("demo");
+        setLoading(false);
+        setStatusLine("");
+        return;
+      }
+
       if (source === "demo" || !profile || games.length === 0) {
-        setStatusLine("Building demo report…");
+        setStatusLine("Building labeled demo report…");
         await new Promise((r) => setTimeout(r, 400));
         const demo = generateScoutReport(cleaned);
         setReport(demo);
         setUltra(null);
         setDataMode("demo");
         setLive(null);
-        bumpStats({ scoutReports: 1 });
-        try {
-          const r = trackScout();
-          emitRewardToast({ gain: r.gain, bonus: r.bonus, reason: "Scout report" });
-        } catch {
-          /* ignore */
-        }
         if (source !== "demo") {
           setError(
             fetchError ||
@@ -269,9 +273,9 @@ export default function ScoutPage() {
       }
     } catch (e) {
       console.error(e);
-      setError("Scout failed unexpectedly. Try again or use Demo.");
-      setReport(generateScoutReport(cleaned));
-      setDataMode("demo");
+      setError("Scout failed unexpectedly. Try again or switch the source to Demo.");
+      setReport(null);
+      setUltra(null);
     } finally {
       setLoading(false);
       setStatusLine("");
@@ -432,6 +436,44 @@ export default function ScoutPage() {
 
       {report && !loading && (
         <div className="space-y-4">
+          <div className="panel p-5 space-y-3">
+            <div className="section-title">Opponent dossier</div>
+            <div className="grid sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <div className="text-[10px] uppercase text-[var(--text-dim)]">Threats</div>
+                <ul className="text-[var(--text-muted)] list-disc ml-4">
+                  {report.openings.slice(0, 3).map((o) => (
+                    <li key={o.name}>
+                      {o.as} {o.name} ({o.score}% / {o.games}g)
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-[var(--text-dim)]">Weaknesses</div>
+                <ul className="text-[var(--text-muted)] list-disc ml-4">
+                  {report.weaknesses.slice(0, 3).map((w) => (
+                    <li key={w.title}>{w.title} — {w.exploit}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-[var(--text-dim)]">Play</div>
+                <p className="text-[var(--text-muted)]">{report.prepTips[0] || "Sidestep their main line."}</p>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase text-[var(--text-dim)]">Avoid</div>
+                <p className="text-[var(--text-muted)]">
+                  Don&apos;t walk into {report.openings[0]?.name || "their pet line"} unprepared.
+                </p>
+              </div>
+            </div>
+            <p className="text-[11px] text-[var(--text-dim)]">
+              {dataMode === "demo"
+                ? "Demo model — not their real games."
+                : `From ${report.gamesAnalyzed} public games.`}
+            </p>
+          </div>
           {/* Header */}
           <div className="panel p-5 sm:p-6 space-y-4 glow-ring">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">

@@ -4,6 +4,7 @@ import {
   createChallenge,
   getChallenge,
 } from "@/lib/multiplayer/challenges";
+import { guardWrite } from "@/lib/security/guardWrite";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const blocked = guardWrite(req, "mp-challenge", 12, 60_000);
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     if (body.action === "create") {

@@ -1,17 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { GradeGlyph } from "./FrogCoach";
 import { KnightMark } from "@/components/chess/ChessPiece";
 import { gradeLabel, REPORT_COUNTERS } from "@/lib/review/classify";
+import { explainMove } from "@/lib/review/explainMove";
 import type { GameReviewResult, SigmaGrade } from "@/lib/review/types";
 import { cn } from "@/lib/utils";
 
 export function ReportTab({
   result,
   onStartReview,
+  onJump,
 }: {
   result: GameReviewResult;
   onStartReview: () => void;
+  onJump?: (ply: number) => void;
 }) {
   return (
     <div className="space-y-4 text-sm">
@@ -93,6 +97,33 @@ export function ReportTab({
         <PhaseRow label="Endgame" w={result.white.endgame.accuracy} b={result.black.endgame.accuracy} />
       </div>
 
+      <div className="space-y-2">
+        <div className="text-[10px] uppercase tracking-wider text-[var(--text-dim)] font-semibold">
+          Skill snapshot (from this game&apos;s grades)
+        </div>
+        {(() => {
+          const skill = (side: typeof result.white) => {
+            const n = Object.values(side.counts).reduce((a, b) => a + (b || 0), 0) || 1;
+            const clown = (side.counts.clown || 0) + (side.counts.miss || 0);
+            const tactics = Math.max(0, 100 - (clown / n) * 220);
+            const calc = side.middlegame.accuracy;
+            const end = side.endgame.accuracy;
+            const open = side.opening.accuracy;
+            return { tactics, calc, end, open };
+          };
+          const w = skill(result.white);
+          const b = skill(result.black);
+          return (
+            <>
+              <PhaseRow label="Tactics" w={w.tactics} b={b.tactics} />
+              <PhaseRow label="Calculation" w={w.calc} b={b.calc} />
+              <PhaseRow label="Opening prep" w={w.open} b={b.open} />
+              <PhaseRow label="Endgame" w={w.end} b={b.end} />
+            </>
+          );
+        })()}
+      </div>
+
       {/* Critical moments — competitor parity */}
       {(() => {
         const critical = result.moves
@@ -113,16 +144,19 @@ export function ReportTab({
             </div>
             <ul className="space-y-1">
               {critical.map((m) => (
-                <li
-                  key={m.ply}
-                  className="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)]"
-                >
-                  <GradeGlyph grade={m.grade} size={18} />
-                  <span className="text-white">
-                    {Math.floor(m.ply / 2) + 1}
-                    {m.color === "w" ? "." : "..."} {m.san}
-                  </span>
-                  <span className="truncate">{gradeLabel(m.grade)}</span>
+                <li key={m.ply}>
+                  <button
+                    type="button"
+                    className="w-full flex items-center gap-2 text-xs font-mono text-[var(--text-muted)] rounded-lg px-1 py-1 hover:bg-white/5 text-left"
+                    onClick={() => onJump?.(m.ply + 1)}
+                  >
+                    <GradeGlyph grade={m.grade} size={18} />
+                    <span className="text-white">
+                      {Math.floor(m.ply / 2) + 1}
+                      {m.color === "w" ? "." : "..."} {m.san}
+                    </span>
+                    <span className="truncate">{gradeLabel(m.grade)}</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -146,17 +180,42 @@ export function ReportTab({
         </div>
       </div>
 
+      {(() => {
+        const worst = [...result.moves]
+          .filter((m) => m.grade === "clown" || m.grade === "miss" || m.grade === "mistake")
+          .sort((a, b) => b.cpl - a.cpl)[0];
+        if (!worst) return null;
+        const lesson = explainMove(
+          worst,
+          result.moves.map((m) => m.san),
+        );
+        return (
+          <div className="rounded-xl border border-white/[0.07] bg-[#0f1318] p-3 space-y-1">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--text-dim)] font-semibold">
+              One lesson from this game
+            </div>
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">{lesson.lesson}</p>
+            <button
+              type="button"
+              className="text-xs text-amber-400 hover:underline"
+              onClick={() => onJump?.(worst.ply + 1)}
+            >
+              Jump to {worst.san} →
+            </button>
+          </div>
+        );
+      })()}
+
       <div className="flex flex-col gap-2 pt-1">
         <button type="button" className="btn btn-primary w-full" onClick={onStartReview}>
           Start review
         </button>
-        <button
-          type="button"
-          className="btn btn-secondary w-full"
-          onClick={onStartReview}
-        >
-          Learn from your mistakes
-        </button>
+        <Link href="/train/retry" className="btn btn-secondary w-full">
+          Retry these mistakes
+        </Link>
+        <Link href="/journey" className="btn btn-ghost w-full">
+          Update journey
+        </Link>
       </div>
 
       <p className="text-[10px] text-center text-[var(--text-dim)]">

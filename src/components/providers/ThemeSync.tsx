@@ -7,6 +7,8 @@ export function ThemeSync() {
   const { settings } = useSettings();
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", settings.colorScheme || "dark");
-  }, [settings.colorScheme]);
+    document.documentElement.lang = settings.locale || "en";
+    document.documentElement.dir = settings.locale === "ar" ? "rtl" : "ltr";
+  }, [settings.colorScheme, settings.locale]);
   return null;
 }

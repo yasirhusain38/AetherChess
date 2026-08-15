@@ -4,6 +4,7 @@ import {
   enqueueMatch,
   pollQueue,
 } from "@/lib/multiplayer/store";
+import { guardWrite } from "@/lib/security/guardWrite";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
       return NextResponse.json(r);
     }
 
+    const blocked = guardWrite(req, "mp-match", 12, 60_000);
+    if (blocked) return blocked;
     const r = await enqueueMatch({
       name: body.name || "Player",
       rating: body.rating ?? 1200,

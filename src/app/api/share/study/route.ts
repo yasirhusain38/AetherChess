@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { shareStudy } from "@/lib/storage/shares";
+import { guardWrite } from "@/lib/security/guardWrite";
 
 export async function POST(req: Request) {
+  const blocked = guardWrite(req, "share-study", 10, 60_000);
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     if (!body?.pgn) throw new Error("pgn required");

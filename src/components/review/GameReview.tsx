@@ -10,6 +10,7 @@ import { AnalysisTab } from "./AnalysisTab";
 import { KnightMark } from "@/components/chess/ChessPiece";
 import { useChessHotkeys } from "@/lib/hooks/useChessHotkeys";
 import { cn } from "@/lib/utils";
+import { NextLoop } from "@/components/journey/NextLoop";
 
 const InsightsTab = lazy(() =>
   import("./InsightsTab").then((m) => ({ default: m.InsightsTab })),
@@ -81,6 +82,29 @@ export function GameReview({
     setCursor(ply);
     setTab("analysis");
   }, [status, result, initialPly, setCursor, setTab]);
+
+  useEffect(() => {
+    if (status !== "ready" || !result) return;
+    try {
+      void import("@/lib/training/retryQueue").then((m) => m.harvestReviewForRetry(result));
+      void import("@/lib/fairplay/signals").then(({ assessGameFairPlay }) => {
+        const a = assessGameFairPlay({ moves: result.moves });
+        if (a.risk === "low") return;
+        void fetch("/api/fairplay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: `${result.white.name} vs ${result.black.name}`,
+            gameRef: result.id,
+            assessment: a,
+          }),
+        });
+      });
+      void import("@/lib/analytics/events").then((m) => m.track("analysis_session"));
+    } catch {
+      /* */
+    }
+  }, [status, result]);
 
   useChessHotkeys({
     enabled: status === "ready",
@@ -197,8 +221,13 @@ export function GameReview({
 
   if (!result) return null;
 
+  const mistakeCount = result.moves.filter((m) =>
+    m.grade === "clown" || m.grade === "miss" || m.grade === "mistake" || m.grade === "bad",
+  ).length;
+
   return (
     <div className="page-enter space-y-3">
+      <NextLoop mistakeCount={mistakeCount} />
       {/* Header strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -374,7 +403,6 @@ export function GameReview({
                 result={result}
                 onStartReview={() => {
                   setTab("analysis");
-                  // jump to first mistake
                   const bad = result.moves.findIndex(
                     (m) =>
                       m.grade === "clown" ||
@@ -383,6 +411,10 @@ export function GameReview({
                       m.grade === "miss",
                   );
                   setCursor(bad >= 0 ? bad + 1 : 1);
+                }}
+                onJump={(ply) => {
+                  setTab("analysis");
+                  setCursor(ply);
                 }}
               />
             )}

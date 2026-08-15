@@ -19,15 +19,11 @@ function material(chess: Chess, color: "w" | "b") {
 }
 
 function roughEval(chess: Chess): number {
-  // Centipawn-ish from white POV
+  // Material-only — never generate legal moves here (that froze DNA on 80 games).
   const w = material(chess, "w");
   const b = material(chess, "b");
   let cp = (w - b) * 100;
-
-  // Mobility
   const turn = chess.turn();
-  const moves = chess.moves().length;
-  cp += turn === "w" ? moves * 2 : -moves * 2;
 
   if (chess.isCheckmate()) {
     return turn === "w" ? -10000 : 10000;
@@ -37,6 +33,22 @@ function roughEval(chess: Chess): number {
     cp += turn === "w" ? -25 : 25;
   }
   return cp;
+}
+
+const CLASSIFY_CACHE_MAX = 240;
+const classifyCache = new Map<string, GameSummary>();
+
+function classifyCacheKey(pgnOrHistory: string[] | string): string {
+  if (Array.isArray(pgnOrHistory)) return `s:${pgnOrHistory.join(" ")}`;
+  const s = pgnOrHistory;
+  if (s.length < 6000) return `p:${s}`;
+  let h = 2166136261;
+  const step = Math.max(1, Math.floor(s.length / 500));
+  for (let i = 0; i < s.length; i += step) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `p:${s.length}:${h}`;
 }
 
 function classifyDelta(delta: number, isCapture: boolean, isCheck: boolean, ply: number): MoveClass {
@@ -84,6 +96,10 @@ function commentFor(c: MoveClass) {
 }
 
 export function classifyGame(pgnOrHistory: string[] | string): GameSummary {
+  const cacheKey = classifyCacheKey(pgnOrHistory);
+  const hit = classifyCache.get(cacheKey);
+  if (hit) return hit;
+
   const chess = new Chess();
   const movesVerbose: Move[] = [];
 
@@ -181,7 +197,7 @@ export function classifyGame(pgnOrHistory: string[] | string): GameSummary {
     reason = "Draw";
   }
 
-  return {
+  const summary: GameSummary = {
     result,
     reason,
     accuracyWhite: Math.round(avg(whiteScores) * 10) / 10,
@@ -189,6 +205,12 @@ export function classifyGame(pgnOrHistory: string[] | string): GameSummary {
     moves: classified,
     criticalMoments: critical,
   };
+  classifyCache.set(cacheKey, summary);
+  if (classifyCache.size > CLASSIFY_CACHE_MAX) {
+    const oldest = classifyCache.keys().next().value;
+    if (oldest) classifyCache.delete(oldest);
+  }
+  return summary;
 }
 
 export function classColor(c: MoveClass): string {

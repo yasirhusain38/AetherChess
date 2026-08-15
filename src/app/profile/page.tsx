@@ -12,8 +12,19 @@ import { formatRating } from "@/lib/utils";
 import { loadPuzzleRating } from "@/lib/personal/mistakePuzzles";
 import { RatingHistoryChart } from "@/components/profile/RatingHistoryChart";
 import { cn } from "@/lib/utils";
+import { lsGet, lsSet } from "@/lib/storage/scope";
+import { NextLoop } from "@/components/journey/NextLoop";
 
-const CATS: TcCategory[] = ["bullet", "blitz", "rapid", "classical", "daily"];
+const CATS: TcCategory[] = [
+  "bullet",
+  "blitz",
+  "rapid",
+  "classical",
+  "daily",
+  "tactics",
+  "calculation",
+  "endgame",
+];
 
 export default function ProfilePage() {
   const { settings } = useSettings();
@@ -24,7 +35,7 @@ export default function ProfilePage() {
   const [publicSlug, setPublicSlug] = useState<string | null>(null);
 
   useEffect(() => {
-    setPublicSlug(localStorage.getItem("aether.publicSlug"));
+    setPublicSlug(lsGet("aether.publicSlug"));
   }, []);
 
   const publishPublic = async () => {
@@ -57,7 +68,7 @@ export default function ProfilePage() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Publish failed");
       if (d.profile?.slug) {
-        localStorage.setItem("aether.publicSlug", d.profile.slug);
+        lsSet("aether.publicSlug", d.profile.slug);
         setPublicSlug(d.profile.slug);
       }
       setPubMsg(`Public page: ${d.url}`);
@@ -90,7 +101,7 @@ export default function ProfilePage() {
 
   const name = settings.displayName || "Player";
   const friendCode =
-    typeof window !== "undefined" ? localStorage.getItem("aether.friendCode") || "—" : "—";
+    typeof window !== "undefined" ? lsGet("aether.friendCode") || "—" : "—";
 
   return (
     <div className="space-y-6 page-enter max-w-3xl">
@@ -107,6 +118,9 @@ export default function ProfilePage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Link href="/journey" className="btn btn-secondary !text-sm">
+            Journey
+          </Link>
           <Link href="/leaderboard" className="btn btn-secondary !text-sm">
             <Medal size={14} /> Ladder
           </Link>
@@ -149,6 +163,8 @@ export default function ProfilePage() {
         />
         <Stat label="Best streak" value={String(data.eng.bestStreak)} />
       </div>
+
+      <NextLoop />
 
       <div className="panel p-5 space-y-3">
         <div className="section-title">Ratings (Glicko-lite)</div>

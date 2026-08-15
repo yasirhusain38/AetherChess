@@ -3,13 +3,16 @@ import path from "path";
 import { Chess } from "chess.js";
 import { randomBytes } from "crypto";
 import { applyGlicko2, type GlickoPlayer } from "@/lib/chess/glicko2";
-import { startFenForVariant, type GameVariant } from "@/lib/chess/variants";
+import {
+  initialVariantState,
+  playVariantMove,
+  startFenForVariant,
+  type GameVariant,
+  type VariantState,
+} from "@/lib/chess/variants";
 
 export type RoomStatus = "waiting" | "playing" | "ended";
-export type MpVariant = Extract<
-  GameVariant,
-  "standard" | "chess960" | "crazyhouse" | "kingofthehill"
->;
+export type MpVariant = GameVariant;
 
 export function isDailyTc(tc: string) {
   return tc === "daily" || tc.endsWith("d") || tc === "1d" || tc === "3d";
@@ -50,6 +53,7 @@ export interface MpRoom {
   rated: boolean;
   public: boolean;
   variant: MpVariant;
+  variantState?: VariantState;
   spectators: Spectator[];
   /** Monotonic revision for cheap client polling */
   rev: number;
@@ -224,6 +228,7 @@ export async function createRoom(opts: {
     rated: opts.rated ?? true,
     public: opts.public ?? true,
     variant,
+    variantState: initialVariantState(variant),
     spectators: [],
     rev: 1,
   };
@@ -327,48 +332,36 @@ export async function makeMove(
   if (!color) throw new Error("Not a player in this room");
   if (room.turn !== color) throw new Error("Not your turn");
 
-  const chess = new Chess(room.fen);
-  let moved;
-  try {
-    moved = chess.move({
+  const state = room.variantState || initialVariantState(room.variant || "standard");
+  const played = playVariantMove(
+    room.fen,
+    {
       from: move.from,
       to: move.to,
-      promotion: (move.promotion as "q" | "r" | "b" | "n") || "q",
-    });
-  } catch {
-    throw new Error("Illegal move");
-  }
-  if (!moved) throw new Error("Illegal move");
+      promotion: move.promotion,
+    },
+    state,
+  );
+  if (!played.ok) throw new Error("Illegal move");
 
   const inc = parseIncMs(room.timeControl);
   if (color === "w") room.whiteMs += inc;
   else room.blackMs += inc;
 
-  room.fen = chess.fen();
-  room.pgnMoves = [...room.pgnMoves, moved.san];
-  room.turn = chess.turn();
+  room.fen = played.fen;
+  room.variantState = played.state;
+  room.pgnMoves = [...room.pgnMoves, played.san];
+  try {
+    room.turn = new Chess(played.fen).turn();
+  } catch {
+    room.turn = color === "w" ? "b" : "w";
+  }
   room.lastTick = Date.now();
 
-  if (chess.isCheckmate()) {
+  if (played.ended) {
     room.status = "ended";
-    room.result = color === "w" ? "1-0" : "0-1";
-    room.reason =
-      color === "w"
-        ? "Checkmate! White wins."
-        : "Checkmate! Black wins.";
-    applyRated(room);
-  } else if (chess.isDraw()) {
-    room.status = "ended";
-    room.result = "1/2-1/2";
-    room.reason = chess.isStalemate()
-      ? "Draw by stalemate."
-      : chess.isThreefoldRepetition()
-        ? "Draw by threefold repetition."
-        : chess.isInsufficientMaterial()
-          ? "Draw — insufficient material."
-          : chess.isDrawByFiftyMoves()
-            ? "Draw by fifty-move rule."
-            : "Draw.";
+    room.result = played.result || "*";
+    room.reason = played.ended;
     applyRated(room);
   }
 

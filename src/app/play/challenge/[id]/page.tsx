@@ -7,6 +7,7 @@ import { Swords, Loader2 } from "lucide-react";
 import { getRatings, categoryFromTimeControl } from "@/lib/chess/rating";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { formatRating } from "@/lib/utils";
+import { rememberMpIdentity } from "@/lib/identity/player";
 
 type Challenge = {
   id: string;
@@ -62,8 +63,7 @@ export default function ChallengeAcceptPage() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Accept failed");
-      localStorage.setItem("aether.mp.playerId", d.joinerPlayerId);
-      localStorage.setItem("aether.mp.roomId", d.room.id);
+      rememberMpIdentity(d.joinerPlayerId, d.room.id);
       router.push(`/play/live?code=${d.room.code}&joined=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicProfile, listPublicGamesFor, publishProfile } from "@/lib/social/publicArchive";
+import { clientKey, rateLimit } from "@/lib/security/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: Request) {
+  const lim = rateLimit(clientKey(req, "public"), 8, 60_000);
+  if (!lim.ok) return NextResponse.json({ error: "Rate limited" }, { status: 429 });
   try {
     const body = await req.json();
     const { profile, published } = await publishProfile({

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Crosshair, Swords, GraduationCap, X } from "lucide-react";
+import { Crosshair, Route, Sparkles, Swords, X } from "lucide-react";
 import { completeOnboarding, loadEngagement } from "@/lib/engagement";
 
 export function OnboardingModal() {
@@ -34,6 +34,7 @@ export function OnboardingModal() {
           type="button"
           className="absolute top-3 right-3 text-[var(--text-dim)] hover:text-white"
           onClick={() => finish()}
+          aria-label="Dismiss onboarding"
         >
           <X size={18} />
         </button>
@@ -41,11 +42,10 @@ export function OnboardingModal() {
           <div className="brand-mark mx-auto h-12 w-12 rounded-2xl grid place-items-center text-lg">
             Æ
           </div>
-          <h2 className="text-xl font-semibold">Welcome — you&apos;re already Level 1</h2>
+          <h2 className="text-xl font-semibold">Aether understands your chess</h2>
           <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-            Most sites start you at zero. You already have{" "}
-            <strong className="text-amber-300">40 XP</strong> and a{" "}
-            <strong className="text-amber-300">1-day streak</strong>. Pick one path — 2 minutes.
+            Not after a quiz. After games. Review one, scout the next opponent, or play — the model
+            stays empty until then. No gifted XP. No fake streak.
           </p>
         </div>
 
@@ -53,10 +53,10 @@ export function OnboardingModal() {
           <button
             type="button"
             className="w-full btn btn-primary justify-start"
-            onClick={() => finish("/play")}
+            onClick={() => finish("/review")}
           >
-            <Swords size={18} />
-            I want to play now
+            <Sparkles size={18} />
+            Review my games
           </button>
           <button
             type="button"
@@ -69,23 +69,31 @@ export function OnboardingModal() {
           <button
             type="button"
             className="w-full btn btn-ghost justify-start border border-white/10"
-            onClick={() => finish("/train")}
+            onClick={() => finish("/play")}
           >
-            <GraduationCap size={18} />
-            Train with puzzles
+            <Swords size={18} />
+            Play a game
+          </button>
+          <button
+            type="button"
+            className="w-full btn btn-ghost justify-start border border-white/10"
+            onClick={() => finish("/journey")}
+          >
+            <Route size={18} />
+            See the full journey
           </button>
         </div>
 
         <p className="text-[11px] text-center text-[var(--text-dim)]">
           Tip: <kbd className="px-1 border border-white/15 rounded">Ctrl+K</kbd> jumps anywhere.
-          Come back tomorrow — streak psychology keeps masters sharp.
+          Streaks start the first day you actually show up.
         </p>
         <Link
           href="/signup"
           className="block text-center text-xs text-amber-400 hover:underline"
           onClick={() => finish()}
         >
-          Create free account to sync progress →
+          Create a free account so this vault is yours →
         </Link>
       </div>
     </div>

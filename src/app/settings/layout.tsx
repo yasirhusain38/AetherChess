@@ -2,7 +2,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta({
   title: "Settings",
-  description: "Board theme, sound, display name, and preferences for Aether Chess.",
+  description: "Board theme, sound, display name, vault export, and preferences for Aether Chess.",
   path: "/settings",
   noIndex: true,
 });

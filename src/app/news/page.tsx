@@ -47,6 +47,14 @@ export default function NewsPage() {
           <Link href="/rss.xml" className="text-amber-400 hover:underline inline-flex items-center gap-1">
             <Rss size={12} /> RSS
           </Link>
+          {" · "}
+          <Link href="/calendar" className="text-amber-400 hover:underline">
+            Calendar
+          </Link>
+          {" · "}
+          <Link href="/journey" className="text-amber-400 hover:underline">
+            Journey
+          </Link>
         </p>
       </header>
 

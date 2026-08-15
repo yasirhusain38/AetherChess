@@ -34,6 +34,12 @@ const CARDS = [
     icon: GraduationCap,
   },
   {
+    href: "/journey",
+    title: "Your journey",
+    body: "See Learn → Play → Analyze → Improve as one loop. Status comes from your games, not a quiz.",
+    icon: Brain,
+  },
+  {
     href: "/supercoach",
     title: "Supercoach",
     body: "Weakness dashboard from your real games. A living plan, not a generic course.",

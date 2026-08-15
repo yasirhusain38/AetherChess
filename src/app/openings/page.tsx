@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { BookOpen, RotateCcw, Check } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
+import { PersonalOpenings } from "@/components/openings/PersonalOpenings";
 import { OPENING_TREE, type OpeningNode } from "@/lib/chess/openings";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { emitRewardToast } from "@/components/growth/ToastReward";
@@ -137,6 +138,8 @@ export default function OpeningTrainerPage() {
           Full explorer
         </Link>
       </div>
+
+      <PersonalOpenings />
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
         <div className="space-y-3 max-w-[min(100%,560px)]">

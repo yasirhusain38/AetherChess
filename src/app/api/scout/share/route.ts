@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { saveCard } from "@/lib/scout/cardStore";
+import { guardWrite } from "@/lib/security/guardWrite";
 
 export async function POST(req: Request) {
+  const blocked = guardWrite(req, "scout-share", 12, 60_000);
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     if (!body?.username) throw new Error("username required");

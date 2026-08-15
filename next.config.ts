@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
   // Tree-shake heavy icon/chart packages
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "chess.js"],
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
+  compiler: {
+    removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error"] } : false,
   },
   // Compress responses (Vercel also gzips; helps self-host / node start)
   compress: true,

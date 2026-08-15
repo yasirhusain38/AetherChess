@@ -32,6 +32,8 @@ import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
 import { unlockAudio } from "@/lib/chess/sound";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n/messages";
+import { useSettings } from "@/lib/hooks/useSettings";
 
 /** Deferred widgets — keep first paint to logo + nav + page content */
 const CommandPalette = dynamic(
@@ -57,10 +59,10 @@ const StreakWeek = dynamic(
 
 const NAV = [
   { href: "/play", label: "Play", icon: Swords },
-  { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
-  { href: "/learn", label: "Learn", icon: BookOpen },
-  { href: "/review", label: "Review", icon: Sparkles },
-  { href: "/scout", label: "Scout", icon: Crosshair },
+  { href: "/train", label: "Train", icon: GraduationCap },
+  { href: "/review", label: "Analyze", icon: Sparkles },
+  { href: "/intelligence", label: "Intelligence", icon: Brain },
+  { href: "/live", label: "Live", icon: Eye },
 ];
 
 const TOOLS = [
@@ -74,8 +76,22 @@ const TOOLS = [
 ];
 
 const MORE_LINKS = [
+  { href: "/journey", label: "Journey", icon: Sparkles },
   { href: "/play/live", label: "Live play", icon: Wifi },
-  { href: "/play/daily", label: "Daily games", icon: Wifi },
+  { href: "/play/daily", label: "Correspondence", icon: Wifi },
+  { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
+  { href: "/learn", label: "Learn hub", icon: BookOpen },
+  { href: "/scout", label: "Scout opponent", icon: Crosshair },
+  { href: "/community", label: "Community", icon: Users },
+  { href: "/feed", label: "Feed", icon: Newspaper },
+  { href: "/messages", label: "Messages", icon: Users },
+  { href: "/calendar", label: "Calendar", icon: Trophy },
+  { href: "/broadcast", label: "Broadcast", icon: Eye },
+  { href: "/ratings", label: "Ratings", icon: Medal },
+  { href: "/pricing", label: "Pricing", icon: Newspaper },
+  { href: "/developers", label: "API", icon: Wrench },
+  { href: "/coaches", label: "Coaches", icon: GraduationCap },
+  { href: "/moderation", label: "Report", icon: Users },
   { href: "/watch/live", label: "Spectate", icon: Eye },
   { href: "/arena", label: "Arenas", icon: Trophy },
   { href: "/tournaments", label: "Gauntlet", icon: Trophy },
@@ -83,7 +99,9 @@ const MORE_LINKS = [
   { href: "/scout/twins", label: "Twin ladder", icon: Bot },
   { href: "/train?mode=mine", label: "Puzzles from games", icon: GraduationCap },
   { href: "/profile", label: "Profile", icon: Medal },
-  { href: "/games", label: "Games", icon: BookOpen },
+  { href: "/games", label: "My Games", icon: BookOpen },
+  { href: "/database", label: "Database", icon: BookOpen },
+  { href: "/train/retry", label: "Retry mistakes", icon: GraduationCap },
   { href: "/leaderboard", label: "Ladder", icon: Medal },
   { href: "/intelligence", label: "AI / ML", icon: Sparkles },
   { href: "/news", label: "News", icon: Newspaper },
@@ -98,10 +116,10 @@ const MORE_LINKS = [
 
 const MOBILE_NAV = [
   { href: "/play", label: "Play", icon: Swords },
-  { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
-  { href: "/learn", label: "Learn", icon: BookOpen },
-  { href: "/review", label: "Review", icon: Sparkles },
-  { href: "/scout", label: "Scout", icon: Crosshair },
+  { href: "/train", label: "Train", icon: GraduationCap },
+  { href: "/review", label: "Analyze", icon: Sparkles },
+  { href: "/intelligence", label: "DNA", icon: Brain },
+  { href: "/live", label: "Live", icon: Eye },
 ];
 
 const HIDE_CHROME = ["/login", "/signup"];
@@ -109,17 +127,44 @@ const HIDE_CHROME = ["/login", "/signup"];
 function navActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/play")
-    return (
-      pathname === "/play" ||
-      (pathname.startsWith("/play/") && !pathname.startsWith("/play/live"))
-    );
+    return pathname === "/play" || pathname.startsWith("/play/daily") || pathname.startsWith("/play/challenge");
   if (href === "/review")
-    return pathname.startsWith("/review") || pathname.startsWith("/analyze");
+    return (
+      pathname.startsWith("/review") ||
+      pathname.startsWith("/analyze") ||
+      pathname.startsWith("/explore") ||
+      pathname.startsWith("/games") ||
+      pathname.startsWith("/studies")
+    );
+  if (href === "/train")
+    return (
+      pathname.startsWith("/train") ||
+      pathname.startsWith("/puzzles") ||
+      pathname.startsWith("/learn") ||
+      pathname.startsWith("/openings") ||
+      pathname.startsWith("/supercoach")
+    );
+  if (href === "/intelligence")
+    return (
+      pathname.startsWith("/intelligence") ||
+      pathname.startsWith("/scout") ||
+      pathname.startsWith("/journey")
+    );
+  if (href === "/live")
+    return (
+      pathname.startsWith("/live") ||
+      pathname.startsWith("/watch") ||
+      pathname.startsWith("/arena") ||
+      pathname.startsWith("/tournaments") ||
+      pathname.startsWith("/play/live")
+    );
   return pathname.startsWith(href);
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { settings } = useSettings();
+  const loc = settings.locale || "en";
   const minimal = HIDE_CHROME.some((p) => pathname.startsWith(p));
   const [toolsOpen, setToolsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -170,7 +215,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (minimal) {
     return (
       <div className="aether-bg min-h-dvh flex flex-col">
-        <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 page-enter">{children}</main>
+        <main id="main" className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 page-enter">{children}</main>
         <ToastRewardHost />
       </div>
     );
@@ -180,6 +225,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="aether-bg min-h-dvh flex flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-emerald-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-40 border-b border-white/5 bg-[var(--bg-void)]/94 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group" prefetch>
@@ -198,11 +249,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {NAV.map((item) => {
               const active = navActive(pathname, item.href);
               const Icon = item.icon;
+              const labelKey =
+                item.href === "/play"
+                  ? "nav.play"
+                  : item.href === "/train"
+                    ? "nav.train"
+                    : item.href === "/review"
+                      ? "nav.analyze"
+                      : item.href === "/intelligence"
+                        ? "nav.intelligence"
+                        : item.href === "/live"
+                          ? "nav.live"
+                          : "";
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  prefetch
+                  prefetch={item.href === "/play" || item.href === "/review"}
                   className={cn(
                     "flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors duration-150",
                     active
@@ -211,7 +274,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   <Icon size={15} />
-                  {item.label}
+                  {labelKey ? t(loc, labelKey) : item.label}
                 </Link>
               );
             })}
@@ -324,8 +387,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main
+        id="main"
         key={pathname}
-        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter content-auto"
+        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter"
       >
         {children}
       </main>

@@ -3,21 +3,29 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { BookOpen, Compass, Medal, Newspaper, Settings, Volume2, LogIn, Wifi } from "lucide-react";
-import { Chess } from "chess.js";
-import { ChessBoard } from "@/components/chess/ChessBoard";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { EmailCapture } from "@/components/growth/EmailCapture";
 import { BOARD_THEMES } from "@/lib/chess/themes";
 import { playSound } from "@/lib/chess/sound";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { useSettings } from "@/lib/hooks/useSettings";
-import { getStats } from "@/lib/storage";
+import { bumpStorageEpoch, getStats } from "@/lib/storage";
+import {
+  exportOwnedVault,
+  importOwnedVault,
+  lsGet,
+  lsSet,
+  wipeOwnedVault,
+} from "@/lib/storage/scope";
 import { cn } from "@/lib/utils";
-import { useMemo } from "react";
+import { LOCALE_LABEL, LOCALES } from "@/lib/i18n/messages";
+import { useMemo, useState } from "react";
 
 export default function SettingsPage() {
   const { settings, update } = useSettings();
   const { data: session } = useSession();
   const epoch = useStorageEpoch();
+  const [vaultMsg, setVaultMsg] = useState<string | null>(null);
   const stats = useMemo(() => {
     void epoch;
     if (typeof window === "undefined") {
@@ -100,6 +108,44 @@ export default function SettingsPage() {
             maxLength={24}
           />
         </label>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="block space-y-1.5">
+            <span className="text-sm text-[var(--text-muted)]">Country (ISO or name)</span>
+            <input
+              className="input"
+              value={settings.country || ""}
+              onChange={(e) => update({ country: e.target.value })}
+              maxLength={32}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm text-[var(--text-muted)]">FIDE ID</span>
+            <input
+              className="input"
+              value={settings.fideId || ""}
+              onChange={(e) => update({ fideId: e.target.value })}
+              maxLength={16}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm text-[var(--text-muted)]">Chess.com username</span>
+            <input
+              className="input"
+              value={settings.chesscom || ""}
+              onChange={(e) => update({ chesscom: e.target.value })}
+              maxLength={32}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm text-[var(--text-muted)]">Lichess username</span>
+            <input
+              className="input"
+              value={settings.lichess || ""}
+              onChange={(e) => update({ lichess: e.target.value })}
+              maxLength={32}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="panel p-5 space-y-4">
@@ -127,7 +173,7 @@ export default function SettingsPage() {
         </div>
         <div className="max-w-xs">
           <ChessBoard
-            fen={new Chess().fen()}
+            fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
             interactive={false}
             boardThemeId={settings.boardTheme}
             showCoordinates={settings.coord}
@@ -165,6 +211,53 @@ export default function SettingsPage() {
             />
           </label>
         ))}
+        <div className="rounded-xl border border-white/8 p-3 space-y-2">
+          <div className="text-sm font-medium">Notification preferences</div>
+          <p className="text-[11px] text-[var(--text-dim)]">
+            Stored on this device. Push is only available if you install the PWA and grant the
+            browser permission — we do not send spam.
+          </p>
+          {(
+            [
+              "gameInvite",
+              "opponentMove",
+              "trainingReminder",
+              "ratingMilestone",
+              "messages",
+            ] as const
+          ).map((k) => (
+            <label key={k} className="flex justify-between text-xs">
+              <span>{k}</span>
+              <input
+                type="checkbox"
+                className="accent-emerald-500"
+                defaultChecked
+                onChange={(e) => {
+                  const raw = JSON.parse(lsGet("aether.notifPrefs.v1") || "{}");
+                  raw[k] = e.target.checked;
+                  lsSet("aether.notifPrefs.v1", JSON.stringify(raw));
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-white/8 px-3 py-2.5">
+          <span className="text-sm">Language</span>
+          <select
+            className="input !py-1 !w-auto"
+            value={settings.locale || "en"}
+            onChange={(e) => {
+              update({ locale: e.target.value });
+              document.documentElement.lang = e.target.value;
+            }}
+          >
+            {LOCALES.map((l) => (
+              <option key={l} value={l}>
+                {LOCALE_LABEL[l]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex items-center justify-between gap-3 rounded-xl border border-white/8 px-3 py-2.5 cursor-pointer hover:bg-white/[0.03]">
           <span className="text-sm">Light appearance</span>
           <input
@@ -207,6 +300,78 @@ export default function SettingsPage() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="panel p-5 space-y-3">
+        <div className="section-title">Your data (this device)</div>
+        <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+          Games, ratings, DNA inputs, and live identity live in a vault on this browser
+          {session?.user ? " bound to your signed-in account." : " as a guest."}{" "}
+          Signing in on a new device does not restore them — export if you need a copy. This is not
+          a cloud database.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-secondary !py-2"
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(exportOwnedVault(), null, 2)], {
+                type: "application/json",
+              });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `aether-chess-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(a.href);
+              setVaultMsg("Exported the vault on this device.");
+            }}
+          >
+            Export JSON
+          </button>
+          <label className="btn btn-secondary !py-2 cursor-pointer">
+            Restore JSON
+            <input
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  const parsed = JSON.parse(await file.text());
+                  const r = importOwnedVault(parsed);
+                  if (!r.ok) {
+                    setVaultMsg(r.error || "Restore failed");
+                    return;
+                  }
+                  bumpStorageEpoch();
+                  window.dispatchEvent(new Event("aether-engagement"));
+                  setVaultMsg(`Restored ${r.keys} key${r.keys === 1 ? "" : "s"}.`);
+                } catch {
+                  setVaultMsg("That file is not valid JSON.");
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-ghost !py-2 border border-rose-500/30 text-rose-300"
+            onClick={() => {
+              const ok = window.confirm(
+                "Wipe this identity’s vault on this device? Games, ratings, and DNA inputs go. Other signed-in vaults on this browser stay.",
+              );
+              if (!ok) return;
+              const n = wipeOwnedVault();
+              bumpStorageEpoch();
+              window.dispatchEvent(new Event("aether-engagement"));
+              setVaultMsg(`Removed ${n} stored key${n === 1 ? "" : "s"}.`);
+            }}
+          >
+            Wipe this vault
+          </button>
+        </div>
+        {vaultMsg && <p className="text-xs text-emerald-300">{vaultMsg}</p>}
       </div>
 
       <EmailCapture />

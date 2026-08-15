@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Aether Chess",
+  "version": "1.0.0",
+  "description": "Send a chess position or opponent name to Aether for review and Scout.",
+  "action": {
+    "default_title": "Aether",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["activeTab"],
+  "host_permissions": ["https://aether-chess.vercel.app/*"]
+}

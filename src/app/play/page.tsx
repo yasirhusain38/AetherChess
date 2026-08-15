@@ -39,11 +39,18 @@ import { soundFromSan, playSound } from "@/lib/chess/sound";
 import { useStorageEpoch } from "@/lib/hooks/useClientStorage";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { PostGameEmotion } from "@/components/growth/PostGameEmotion";
-import { InstantPostGameReview } from "@/components/review/InstantPostGameReview";
+import dynamic from "next/dynamic";
 import { emitRewardToast } from "@/components/growth/ToastReward";
 import { loadEngagement, trackGamePlayed } from "@/lib/engagement";
 import { bumpStats, listGames, saveGame } from "@/lib/storage";
 import { cn, formatRating } from "@/lib/utils";
+import { NextLoop } from "@/components/journey/NextLoop";
+
+const InstantPostGameReview = dynamic(
+  () =>
+    import("@/components/review/InstantPostGameReview").then((m) => m.InstantPostGameReview),
+  { ssr: false },
+);
 
 type Phase = "lobby" | "playing" | "ended";
 type Mode = "bot" | "twin" | "pass";
@@ -100,6 +107,8 @@ export default function PlayPage() {
   const tickRef = useRef<number | null>(null);
   const historyRef = useRef<string[]>([]);
   const fenRef = useRef(fen);
+  const turnRef = useRef<"w" | "b">("w");
+  const lastClockPaint = useRef(0);
   const whiteMsRef = useRef(whiteMs);
   const blackMsRef = useRef(blackMs);
   const phaseRef = useRef(phase);
@@ -136,6 +145,11 @@ export default function PlayPage() {
   }, [history]);
   useEffect(() => {
     fenRef.current = fen;
+    try {
+      turnRef.current = new Chess(fen).turn();
+    } catch {
+      /* keep last turn */
+    }
   }, [fen]);
   useEffect(() => {
     variantStateRef.current = variantState;
@@ -645,28 +659,32 @@ export default function PlayPage() {
     if (tc.id === "unlimited") return;
 
     if (tickRef.current) window.clearInterval(tickRef.current);
+    lastClockPaint.current = 0;
     tickRef.current = window.setInterval(() => {
       if (phaseRef.current !== "playing" || endedRef.current) return;
-      let turn: "w" | "b" = "w";
-      try {
-        turn = new Chess(fenRef.current).turn();
-      } catch {
+      const turn = turnRef.current;
+      const next =
+        turn === "w" ? whiteMsRef.current - 100 : blackMsRef.current - 100;
+      if (turn === "w") whiteMsRef.current = Math.max(0, next);
+      else blackMsRef.current = Math.max(0, next);
+      if (next <= 0) {
+        if (turn === "w") setWhiteMs(0);
+        else setBlackMs(0);
+        endGame(
+          turn === "w"
+            ? "Black wins on time — White's clock ran out."
+            : "White wins on time — Black's clock ran out.",
+          turn === "w" ? "0-1" : "1-0",
+        );
         return;
       }
-      if (turn === "w") {
-        const next = whiteMsRef.current - 100;
-        whiteMsRef.current = Math.max(0, next);
-        setWhiteMs(whiteMsRef.current);
-        if (next <= 0) {
-          endGame("Black wins on time — White's clock ran out.", "0-1");
-        }
-      } else {
-        const next = blackMsRef.current - 100;
-        blackMsRef.current = Math.max(0, next);
-        setBlackMs(blackMsRef.current);
-        if (next <= 0) {
-          endGame("White wins on time — Black's clock ran out.", "1-0");
-        }
+      const low = whiteMsRef.current < 10_000 || blackMsRef.current < 10_000;
+      const now = performance.now();
+      // Paint every 250ms normally; last 10s stays 100ms so flagging feels live
+      if (low || now - lastClockPaint.current >= 250) {
+        lastClockPaint.current = now;
+        if (turn === "w") setWhiteMs(whiteMsRef.current);
+        else setBlackMs(blackMsRef.current);
       }
     }, 100);
     return () => {
@@ -932,6 +950,20 @@ export default function PlayPage() {
       {phase === "lobby" ? (
         <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-6">
           <div className="panel p-5 space-y-5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <Link href="/play/live" className="chip justify-center">
+                Quick match
+              </Link>
+              <Link href="/play/daily" className="chip justify-center">
+                Correspondence
+              </Link>
+              <Link href="/play/live" className="chip justify-center">
+                Challenges
+              </Link>
+              <Link href="/intelligence" className="chip justify-center">
+                Prep DNA
+              </Link>
+            </div>
             <Link
               href="/play/live"
               className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 hover:border-emerald-400/50 transition-colors"
@@ -1182,6 +1214,7 @@ export default function PlayPage() {
           </div>
 
           <div className="space-y-4">
+            {recent.length > 0 && <NextLoop />}
             <div className="panel p-5 space-y-3">
               <div className="section-title flex items-center gap-2">
                 <History size={12} /> Recent games
@@ -1193,7 +1226,7 @@ export default function PlayPage() {
                 {recent.map((g) => (
                   <Link
                     key={g.id}
-                    href={`/analyze?game=${g.id}`}
+                    href={`/review?game=${g.id}`}
                     className="block rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2 hover:border-emerald-500/30 transition-colors"
                   >
                     <div className="text-sm font-medium truncate">

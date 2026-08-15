@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import type { GameReviewResult } from "@/lib/review/types";
+import { analyzeTimeUsage } from "@/lib/review/timeIntel";
 
 export function InsightsTab({ result }: { result: GameReviewResult }) {
   const evalData = result.evalGraph.map((cp, i) => ({
@@ -48,8 +49,42 @@ export function InsightsTab({ result }: { result: GameReviewResult }) {
     },
   ];
 
+  const time = analyzeTimeUsage(result.moves, result.pgn);
+
   return (
     <div className="space-y-5">
+      <div className="rounded-xl border border-white/[0.07] bg-[#0f1318] p-3 space-y-2">
+        <div className="text-[10px] uppercase text-[var(--text-dim)] font-semibold">
+          Time management · score {time.source === "none" ? "—" : time.score}
+        </div>
+        <p className="text-[11px] text-[var(--text-dim)]">
+          Source: {time.source}
+          {time.source === "pgn" ? " ([%clk] in PGN)" : time.source === "estimated" ? " (no clock stamps)" : ""}
+        </p>
+        <div className="grid grid-cols-3 gap-2 text-center text-xs">
+          <div>
+            <div className="text-[var(--text-dim)]">Open</div>
+            <div className="font-mono">{Math.round(time.phaseAvgMs.opening / 100) / 10}s</div>
+          </div>
+          <div>
+            <div className="text-[var(--text-dim)]">Middle</div>
+            <div className="font-mono">{Math.round(time.phaseAvgMs.middlegame / 100) / 10}s</div>
+          </div>
+          <div>
+            <div className="text-[var(--text-dim)]">End</div>
+            <div className="font-mono">{Math.round(time.phaseAvgMs.endgame / 100) / 10}s</div>
+          </div>
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)]">
+          Fast {time.fastMoves} · slow {time.slowMoves} · pressure blunders {time.pressureBlunders}
+        </p>
+        <ul className="text-xs text-[var(--text-muted)] space-y-1">
+          {time.recs.map((r) => (
+            <li key={r}>• {r}</li>
+          ))}
+        </ul>
+      </div>
+
       <ChartCard title="Evaluation graph">
         <ResponsiveContainer width="100%" height={160}>
           <AreaChart data={evalData}>

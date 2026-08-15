@@ -1,8 +1,10 @@
 /**
  * Growth / psychology engagement layer.
- * Techniques: streaks (loss aversion), endowed progress, variable rewards,
+ * Techniques: earned streaks, variable rewards on real actions,
  * Zeigarnik (open loops), social proof seeds, commitment.
  */
+
+import { lsGet, lsSet } from "@/lib/storage/scope";
 
 const KEY = "aether.engagement.v2";
 
@@ -33,10 +35,10 @@ function defaultState(): EngagementState {
   return {
     firstVisitAt: Date.now(),
     lastVisitAt: Date.now(),
-    visitDays: [t],
-    streak: 1,
-    bestStreak: 1,
-    xp: 40, // endowed progress — not starting at zero
+    visitDays: [],
+    streak: 0,
+    bestStreak: 0,
+    xp: 0,
     level: 1,
     gamesToday: 0,
     puzzlesToday: 0,
@@ -45,14 +47,14 @@ function defaultState(): EngagementState {
     onboardingDone: false,
     questsClaimed: [],
     lastRewardAt: 0,
-    totalSessions: 1,
+    totalSessions: 0,
   };
 }
 
 export function loadEngagement(): EngagementState {
   if (typeof window === "undefined") return defaultState();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = lsGet(KEY);
     if (!raw) {
       const s = defaultState();
       saveEngagement(s);
@@ -78,7 +80,7 @@ export function touchSession(): EngagementState {
 
 export function saveEngagement(s: EngagementState) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(KEY, JSON.stringify(s));
+  lsSet(KEY, JSON.stringify(s));
   try {
     window.dispatchEvent(new Event("aether-engagement"));
   } catch {
@@ -163,7 +165,7 @@ export function completeOnboarding() {
   const s = loadEngagement();
   s.onboardingDone = true;
   saveEngagement(s);
-  return addXp(50, "Welcome bonus");
+  return s;
 }
 
 export interface DailyQuest {
@@ -226,19 +228,24 @@ export function claimQuest(id: string) {
   return addXp(q.xp, `Quest: ${q.title}`);
 }
 
-/** Fake but sticky social proof numbers (stable per hour) */
+/** Local, honest activity — never invent a global player count. */
 export function socialProofStats() {
-  const h = new Date().getUTCHours();
-  const seed = h * 997 + new Date().getUTCDate() * 13;
-  const online = 1200 + (seed % 800) + Math.floor((Date.now() / 60000) % 40);
-  const scouts = 40 + (seed % 55);
-  const games = 180 + (seed % 120);
-  return {
-    online,
-    scoutsLastHour: scouts,
-    gamesLastHour: games,
-    improvingThisWeek: 8400 + (seed % 900),
-  };
+  if (typeof window === "undefined") {
+    return { online: 0, scoutsLastHour: 0, gamesLastHour: 0, improvingThisWeek: 0 };
+  }
+  try {
+    const raw = lsGet("aether.stats.v1");
+    const s = raw ? (JSON.parse(raw) as { scoutReports?: number; gamesPlayed?: number }) : {};
+    const e = loadEngagement();
+    return {
+      online: 1,
+      scoutsLastHour: s.scoutReports || 0,
+      gamesLastHour: s.gamesPlayed || 0,
+      improvingThisWeek: e.xp,
+    };
+  } catch {
+    return { online: 1, scoutsLastHour: 0, gamesLastHour: 0, improvingThisWeek: 0 };
+  }
 }
 
 export function levelProgress(xp: number, level: number) {

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Eye, Radio, Users } from "lucide-react";
-import { ChessBoard } from "@/components/chess/ChessBoard";
+import { Chess } from "chess.js";
+import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { useSettings } from "@/lib/hooks/useSettings";
 import { cn, formatRating } from "@/lib/utils";
 
@@ -144,10 +145,20 @@ export default function WatchLivePage() {
     return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
   };
 
-  const lastMove =
-    room && room.pgnMoves.length >= 1
-      ? null // fen-only board; last move squares optional
-      : null;
+  const lastMove = (() => {
+    if (!room?.pgnMoves.length) return null;
+    try {
+      const c = new Chess();
+      let lm: { from: string; to: string } | null = null;
+      for (const san of room.pgnMoves) {
+        const m = c.move(san);
+        if (m) lm = { from: m.from, to: m.to };
+      }
+      return lm;
+    } catch {
+      return null;
+    }
+  })();
 
   return (
     <div className="space-y-6 page-enter">
@@ -275,9 +286,19 @@ export default function WatchLivePage() {
               {room.pgnMoves.join(" ") || "…"}
             </div>
             {room.status === "ended" && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm space-y-2">
                 <div className="font-semibold">{room.result}</div>
                 <div className="text-xs text-[var(--text-muted)]">{room.reason}</div>
+                {room.pgnMoves.length > 0 && (
+                  <Link
+                    href={`/review?pgn=${encodeURIComponent(
+                      room.pgnMoves.join(" ").slice(0, 1800),
+                    )}`}
+                    className="btn btn-primary !text-xs w-full"
+                  >
+                    Review this game
+                  </Link>
+                )}
               </div>
             )}
             <button

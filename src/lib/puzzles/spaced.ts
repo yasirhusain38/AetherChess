@@ -1,3 +1,5 @@
+import { lsGet, lsSet } from "@/lib/storage/scope";
+
 const KEY = "aether.puzzle.sr.v1";
 
 export interface SrCard {
@@ -12,14 +14,14 @@ export interface SrCard {
 function read(): Record<string, SrCard> {
   if (typeof window === "undefined") return {};
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "{}") as Record<string, SrCard>;
+    return JSON.parse(lsGet(KEY) || "{}") as Record<string, SrCard>;
   } catch {
     return {};
   }
 }
 
 function write(m: Record<string, SrCard>) {
-  localStorage.setItem(KEY, JSON.stringify(m));
+  lsSet(KEY, JSON.stringify(m));
 }
 
 export function schedulePuzzle(id: string, quality: 0 | 3 | 5) {

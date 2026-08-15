@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allPosts } from "@/lib/blog/posts";
+import { OPENING_ENTITIES } from "@/lib/seo/entities";
 import { SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -19,6 +20,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/learn/endgames",
     "/learn/courses",
     "/news",
+    "/intelligence",
+    "/intelligence/engine",
+    "/journey",
+    "/community",
+    "/live",
+    "/database",
+    "/train/retry",
+    "/feed",
+    "/messages",
+    "/calendar",
+    "/broadcast",
+    "/ratings",
+    "/tools/fen",
+    "/tools/image",
+    "/tools/video",
+    "/tools/book",
+    "/developers",
+    "/pricing",
+    "/coaches",
+    "/academy",
     "/profile",
     "/games",
     "/arena",
@@ -59,6 +80,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
             : 0.7,
   }));
 
+  const openingEntries: MetadataRoute.Sitemap = OPENING_ENTITIES.map((o) => ({
+    url: `${SITE_URL}/openings/${o.slug}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.8,
+  }));
+
   const blogEntries: MetadataRoute.Sitemap = allPosts().map((p) => ({
     url: `${SITE_URL}/blog/${p.slug}`,
     lastModified: new Date(p.date),
@@ -66,5 +94,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.75,
   }));
 
-  return [...staticEntries, ...blogEntries];
+  return [...staticEntries, ...openingEntries, ...blogEntries];
 }

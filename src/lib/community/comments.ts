@@ -39,6 +39,9 @@ export async function addComment(input: {
   const name = input.name.trim().slice(0, 24) || "Anonymous";
   const body = input.body.trim().slice(0, 800);
   if (!body) throw new Error("Comment cannot be empty");
+  if (!/^[a-zA-Z0-9:_-]{1,80}$/.test(thread)) {
+    throw new Error("Invalid thread");
+  }
   const all = await read();
   const row: Comment = {
     id: randomBytes(4).toString("hex"),
