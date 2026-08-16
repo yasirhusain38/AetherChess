@@ -58,6 +58,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: SITE_URL,
   },
+  verification: {
+    google: "szAD4hj64wF5-gkzA87_V0kEpub64rghQzVQzslX_j8",
+  },
 };
 
 /** WCAG 1.4.4 — allow pinch-to-zoom (Lighthouse requires max scale ≥ 5). */

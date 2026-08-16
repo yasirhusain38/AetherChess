@@ -62,7 +62,7 @@ const NAV = [
   { href: "/train", label: "Train", icon: GraduationCap },
   { href: "/review", label: "Analyze", icon: Sparkles },
   { href: "/intelligence", label: "Intelligence", icon: Brain },
-  { href: "/live", label: "Live", icon: Eye },
+  { href: "/scout", label: "Scout", icon: Crosshair },
 ];
 
 const TOOLS = [
@@ -81,7 +81,7 @@ const MORE_LINKS = [
   { href: "/play/daily", label: "Correspondence", icon: Wifi },
   { href: "/puzzles", label: "Puzzles", icon: GraduationCap },
   { href: "/learn", label: "Learn hub", icon: BookOpen },
-  { href: "/scout", label: "Scout opponent", icon: Crosshair },
+  { href: "/live", label: "Live", icon: Eye },
   { href: "/community", label: "Community", icon: Users },
   { href: "/feed", label: "Feed", icon: Newspaper },
   { href: "/messages", label: "Messages", icon: Users },
@@ -119,7 +119,7 @@ const MOBILE_NAV = [
   { href: "/train", label: "Train", icon: GraduationCap },
   { href: "/review", label: "Analyze", icon: Sparkles },
   { href: "/intelligence", label: "DNA", icon: Brain },
-  { href: "/live", label: "Live", icon: Eye },
+  { href: "/scout", label: "Scout", icon: Crosshair },
 ];
 
 const HIDE_CHROME = ["/login", "/signup"];
@@ -147,16 +147,11 @@ function navActive(pathname: string, href: string) {
   if (href === "/intelligence")
     return (
       pathname.startsWith("/intelligence") ||
-      pathname.startsWith("/scout") ||
       pathname.startsWith("/journey")
     );
-  if (href === "/live")
+  if (href === "/scout")
     return (
-      pathname.startsWith("/live") ||
-      pathname.startsWith("/watch") ||
-      pathname.startsWith("/arena") ||
-      pathname.startsWith("/tournaments") ||
-      pathname.startsWith("/play/live")
+      pathname.startsWith("/scout")
     );
   return pathname.startsWith(href);
 }
@@ -258,9 +253,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       ? "nav.analyze"
                       : item.href === "/intelligence"
                         ? "nav.intelligence"
-                        : item.href === "/live"
-                          ? "nav.live"
-                          : "";
+                        : "";
               return (
                 <Link
                   key={item.href}
