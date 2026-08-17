@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   Check,
+  Compass,
   Crosshair,
   GraduationCap,
   Route,
@@ -62,6 +63,12 @@ const PRODUCTS = [
     title: "Opening Trainer",
     body: "Drill lines move-by-move and lock in your repertoire.",
     icon: BookOpen,
+  },
+  {
+    href: "/tools/next-move",
+    title: "What should I play next?",
+    body: "Any legal move, auto opening name, Stockfish 18 reply — undo and branch freely.",
+    icon: Compass,
   },
   {
     href: "/supercoach",
@@ -145,6 +152,10 @@ export default function HomePage() {
           <Link href="/supercoach" prefetch={false} className="btn btn-ghost !text-sm">
             <Brain size={16} />
             Supercoach
+          </Link>
+          <Link href="/tools/next-move" prefetch className="btn btn-ghost !text-sm">
+            <Compass size={16} />
+            Next move
           </Link>
           <Link href="/play" className="btn btn-ghost !text-sm">
             <Swords size={16} />
@@ -253,6 +264,7 @@ export default function HomePage() {
             <li><Link href="/" className="hover:text-white">Game review</Link></li>
             <li><Link href="/analyze" className="hover:text-white">Analyze board</Link></li>
             <li><Link href="/tools" className="hover:text-white">All tools</Link></li>
+            <li><Link href="/tools/next-move" className="hover:text-white">Next move</Link></li>
           </ul>
         </div>
         <div>

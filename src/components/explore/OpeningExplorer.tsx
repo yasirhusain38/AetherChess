@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
-import { Compass, Loader2, RotateCcw, User } from "lucide-react";
+import Link from "next/link";
+import { Compass, Loader2, RotateCcw, Sparkles, User } from "lucide-react";
 import { LazyChessBoard as ChessBoard } from "@/components/chess/lazyBoard";
 import { walkOpening } from "@/lib/chess/openings";
 import { personalAt } from "@/lib/openings/personalExplorer";
@@ -252,6 +253,13 @@ export function OpeningExplorer({
               >
                 Back
               </button>
+              <Link
+                href={`/tools/next-move?fen=${encodeURIComponent(fen)}`}
+                className="btn btn-primary !py-2 !text-sm"
+              >
+                <Sparkles size={14} />
+                What should I play
+              </Link>
             </div>
             <p className="text-xs font-mono text-[var(--text-dim)] break-all">
               {moves.length ? moves.join(" ") : "Starting position"}

@@ -48,7 +48,7 @@ const COMMANDS = [
   { href: "/tools", label: "Tools hub", icon: Compass, group: "Navigate", keywords: "utilities" },
   { href: "/tools/analysis", label: "Analysis board", icon: Sparkles, group: "Navigate", keywords: "engine board fen" },
   { href: "/tools/editor", label: "Board editor", icon: Compass, group: "Navigate", keywords: "setup fen position" },
-  { href: "/tools/next-move", label: "Next move calculator", icon: Compass, group: "Navigate", keywords: "best move fen" },
+  { href: "/tools/next-move", label: "What should I play next", icon: Compass, group: "Navigate", keywords: "best move fen stockfish opening variation opponent undo nextchessmove" },
   { href: "/tools/elo-calculator", label: "Elo calculator", icon: Medal, group: "Navigate", keywords: "rating change k-factor" },
   { href: "/play", label: "Play chess", icon: Swords, group: "Navigate", keywords: "game bot twin" },
   { href: "/play/live", label: "Live multiplayer", icon: Wifi, group: "Navigate", keywords: "online friend room realtime matchmaking" },

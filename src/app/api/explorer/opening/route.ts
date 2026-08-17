@@ -5,6 +5,40 @@ import { NextRequest, NextResponse } from "next/server";
  * Keeps the client free of CORS and allows future caching / aggregation.
  * Docs: https://lichess.org/api#tag/Opening-Explorer
  */
+
+type RawGame = {
+  id?: string;
+  winner?: string | null;
+  year?: number;
+  month?: string;
+  white?: { name?: string; rating?: number } | string;
+  black?: { name?: string; rating?: number } | string;
+};
+
+function playerOf(side: RawGame["white"]) {
+  if (!side) return { name: undefined as string | undefined, rating: undefined as number | undefined };
+  if (typeof side === "string") return { name: side, rating: undefined };
+  return { name: side.name, rating: side.rating };
+}
+
+function normalizeGames(raw: unknown): Array<{
+  id?: string;
+  winner?: string | null;
+  year?: number;
+  month?: string;
+  white: { name?: string; rating?: number };
+  black: { name?: string; rating?: number };
+}> {
+  if (!Array.isArray(raw)) return [];
+  return (raw as RawGame[]).map((g) => ({
+    id: g.id,
+    winner: g.winner ?? null,
+    year: g.year,
+    month: g.month,
+    white: playerOf(g.white),
+    black: playerOf(g.black),
+  }));
+}
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const fen = searchParams.get("fen");
@@ -34,7 +68,7 @@ export async function GET(req: NextRequest) {
       if (play) u.searchParams.set("play", play);
       if (since) u.searchParams.set("since", since);
       if (until) u.searchParams.set("until", until);
-      u.searchParams.set("topGames", "4");
+      u.searchParams.set("topGames", "8");
       url = u.toString();
     } else {
       const u = new URL("https://explorer.lichess.ovh/lichess");
@@ -42,8 +76,8 @@ export async function GET(req: NextRequest) {
       if (play) u.searchParams.set("play", play);
       if (speeds) u.searchParams.set("speeds", speeds);
       if (ratings) u.searchParams.set("ratings", ratings);
-      u.searchParams.set("topGames", "2");
-      u.searchParams.set("recentGames", "0");
+      u.searchParams.set("topGames", "8");
+      u.searchParams.set("recentGames", "4");
       url = u.toString();
     }
 
@@ -84,8 +118,8 @@ export async function GET(req: NextRequest) {
           }),
         ),
         opening: data.opening ?? null,
-        topGames: data.topGames ?? [],
-        recentGames: data.recentGames ?? [],
+        topGames: normalizeGames(data.topGames),
+        recentGames: normalizeGames(data.recentGames),
       },
       {
         headers: {

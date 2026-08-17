@@ -134,9 +134,14 @@ export default function OpeningTrainerPage() {
             explore full trees in Explorer.
           </p>
         </div>
-        <Link href="/explore" className="btn btn-secondary !text-sm">
-          Full explorer
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/explore" className="btn btn-secondary !text-sm">
+            Full explorer
+          </Link>
+          <Link href="/tools/next-move" className="btn btn-ghost !text-sm">
+            What should I play
+          </Link>
+        </div>
       </div>
 
       <PersonalOpenings />

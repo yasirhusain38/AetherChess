@@ -196,6 +196,7 @@ export async function analyzeGamePgn(
         pv: [],
         nodes: 0,
         nps: 0,
+        lines: [],
       };
     }
 

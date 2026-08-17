@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/critical.test.ts tests/foundations.test.ts"
+    "test": "node --experimental-strip-types --test tests/critical.test.ts tests/foundations.test.ts tests/openings.test.ts",
+    "build:eco": "node scripts/build-eco-book.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

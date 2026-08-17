@@ -33,8 +33,8 @@ const TOOLS = [
   {
     href: "/tools/next-move",
     icon: Compass,
-    title: "Next move calculator",
-    body: "Paste a FEN and get the engine best move in seconds.",
+    title: "What should I play next?",
+    body: "Any legal move, auto opening name, Stockfish 18 reply, undo/redo.",
   },
   {
     href: "/learn/endgames",

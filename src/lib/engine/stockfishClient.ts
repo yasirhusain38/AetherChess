@@ -3,6 +3,14 @@
  * Prefers multi-thread lite when SharedArrayBuffer is available; falls back to single-thread.
  */
 
+export type EngineLine = {
+  multipv: number;
+  depth: number;
+  scoreCp: number | null;
+  mate: number | null;
+  pv: string[];
+};
+
 export type EngineInfo = {
   depth: number;
   multipv: number;
@@ -11,6 +19,8 @@ export type EngineInfo = {
   pv: string[];
   nodes: number;
   nps: number;
+  /** Ranked MultiPV lines (1 = best). */
+  lines: EngineLine[];
 };
 
 type Listener = (line: string) => void;
@@ -36,6 +46,7 @@ export class StockfishClient {
     reject: (e: Error) => void;
     onPartial?: (info: EngineInfo) => void;
     best: EngineInfo;
+    byMpv: Map<number, EngineLine>;
   } | null = null;
   private listeners = new Set<Listener>();
   private engineLabel = "Stockfish 18";
@@ -122,11 +133,23 @@ export class StockfishClient {
     if (!this.current) return;
     if (line.startsWith("info ")) {
       const info = parseInfo(line);
-      if (info.depth > 0 && (info.scoreCp != null || info.mate != null)) {
-        if (info.multipv === 1 || info.multipv === 0) {
+      if (info.depth > 0 && (info.scoreCp != null || info.mate != null) && info.pv.length) {
+        const mpv = info.multipv || 1;
+        this.current.byMpv.set(mpv, {
+          multipv: mpv,
+          depth: info.depth,
+          scoreCp: info.scoreCp,
+          mate: info.mate,
+          pv: info.pv,
+        });
+        if (mpv === 1) {
           this.current.best = mergeInfo(this.current.best, info);
-          this.current.onPartial?.(this.current.best);
         }
+        this.current.best = {
+          ...this.current.best,
+          lines: [...this.current.byMpv.values()].sort((a, b) => a.multipv - b.multipv),
+        };
+        this.current.onPartial?.({ ...this.current.best });
       }
     }
     if (line.startsWith("bestmove")) {
@@ -143,6 +166,7 @@ export class StockfishClient {
     this.current = {
       ...next,
       best: emptyInfo(),
+      byMpv: new Map(),
     };
   }
 
@@ -195,6 +219,7 @@ function emptyInfo(): EngineInfo {
     pv: [],
     nodes: 0,
     nps: 0,
+    lines: [],
   };
 }
 
@@ -232,6 +257,7 @@ function mergeInfo(a: EngineInfo, b: EngineInfo): EngineInfo {
     pv: b.pv.length ? b.pv : a.pv,
     nodes: Math.max(a.nodes, b.nodes),
     nps: Math.max(a.nps, b.nps),
+    lines: b.lines.length ? b.lines : a.lines,
   };
 }
 
