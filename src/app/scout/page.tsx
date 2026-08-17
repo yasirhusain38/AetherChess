@@ -28,6 +28,8 @@ import {
   type LiveProfile,
 } from "@/lib/chess/importGames";
 import { UltraReport } from "@/components/scout/UltraReport";
+import { InfoTip } from "@/components/ui/InfoTip";
+import { SCORE_HELP } from "@/lib/scout/helpCopy";
 import { RadarChart } from "@/components/ui/Charts";
 import { PageLoading } from "@/components/ui/Skeleton";
 import { SeverityBadge, StatBar } from "@/components/ui/StatBar";
@@ -606,12 +608,18 @@ export default function ScoutPage() {
             )}
 
             <div className="grid sm:grid-cols-2 gap-3">
-              <ScoreRing label="Prep Score" value={report.prepScore} hint="Exploitable prep value" />
+              <ScoreRing
+                label="Prep Score"
+                value={report.prepScore}
+                hint="How much study before the game will help you."
+                help={SCORE_HELP["Prep Score"]}
+              />
               <ScoreRing
                 label="Stalker+ Score"
                 value={report.stalkerScore}
-                hint="Pattern clarity (enhanced)"
+                hint="How predictable their openings and habits are."
                 accent="violet"
+                help={SCORE_HELP["Stalker+ Score"]}
               />
             </div>
           </div>
@@ -619,7 +627,13 @@ export default function ScoutPage() {
           {ultra && (
             <div className="grid lg:grid-cols-3 gap-3">
               <div className="panel p-4 lg:col-span-1 flex flex-col justify-center items-center text-center gap-2">
-                <div className="text-[10px] uppercase text-[var(--text-dim)]">Win probability edge</div>
+                <div className="text-[10px] uppercase text-[var(--text-dim)] flex items-center justify-center gap-1">
+                  Prep edge
+                  <InfoTip title="Prep edge">
+                    A rough sense of how much following the game plan helps — not a prediction that
+                    you will win the match. It is based on how clear their habits are.
+                  </InfoTip>
+                </div>
                 <div
                   className="relative h-28 w-28 rounded-full grid place-items-center"
                   style={{
@@ -633,7 +647,7 @@ export default function ScoutPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)] px-2">
-                  Estimated prep-driven edge if you follow the battle plan (not a match prediction).
+                  If you follow the plan below. This is not a match forecast.
                 </p>
               </div>
               <RadarChart
@@ -768,11 +782,13 @@ function ScoreRing({
   value,
   hint,
   accent = "cyan",
+  help,
 }: {
   label: string;
   value: number;
   hint: string;
   accent?: "cyan" | "violet";
+  help?: { title: string; body: string };
 }) {
   return (
     <div className="glass rounded-2xl p-4 flex items-center gap-4">
@@ -789,7 +805,10 @@ function ScoreRing({
         </div>
       </div>
       <div>
-        <div className="font-semibold">{label}</div>
+        <div className="font-semibold flex items-center gap-0.5">
+          {label}
+          {help && <InfoTip title={help.title}>{help.body}</InfoTip>}
+        </div>
         <div className="text-xs text-[var(--text-dim)]">{hint}</div>
       </div>
     </div>
