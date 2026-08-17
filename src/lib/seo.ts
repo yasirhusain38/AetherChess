@@ -74,7 +74,7 @@ export function organizationJsonLd() {
     "@type": "Organization",
     name: SITE_NAME,
     url: SITE_URL,
-    logo: `${SITE_URL}/icons/icon-512.svg`,
+    logo: `${SITE_URL}/brand/aether-logo.jpeg`,
     description:
       "Free chess game review, training, opponent scouting, and live play.",
   };

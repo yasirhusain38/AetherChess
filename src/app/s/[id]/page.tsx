@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { getCard } from "@/lib/scout/cardStore";
 import { ShareActions } from "@/components/scout/ShareActions";
 
@@ -53,9 +54,7 @@ export default async function ScoutSharePage({ params }: Props) {
               {card.headline}
             </p>
           </div>
-          <span className="brand-mark h-12 w-12 rounded-2xl grid place-items-center text-lg shrink-0">
-            Æ
-          </span>
+          <BrandMark size={48} className="h-12 w-12 rounded-2xl shrink-0" />
         </div>
 
         <div className="grid grid-cols-3 gap-2">

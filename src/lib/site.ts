@@ -5,8 +5,8 @@
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.AUTH_URL ||
-  "https://aether-chess.vercel.app"
+  "https://www.aetherchess.com"
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Aether Chess";
-export const DEFAULT_OG = "/og/default.svg";
+export const DEFAULT_OG = "/brand/aether-logo.jpeg";

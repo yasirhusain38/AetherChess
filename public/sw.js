@@ -1,5 +1,5 @@
 /* Aether Chess — performance-oriented offline shell */
-const CACHE = "aether-shell-v4";
+const CACHE = "aether-shell-v5";
 const PRECACHE = [
   "/",
   "/play",
@@ -8,8 +8,9 @@ const PRECACHE = [
   "/analyze",
   "/scout",
   "/manifest.webmanifest",
-  "/icons/icon-192.svg",
-  "/icons/icon-512.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/brand/aether-logo.jpeg",
   "/pieces/cburnett/wK.svg",
   "/pieces/cburnett/wQ.svg",
   "/pieces/cburnett/wR.svg",

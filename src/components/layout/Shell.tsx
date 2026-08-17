@@ -27,6 +27,7 @@ import {
   Wrench,
   Wifi,
 } from "lucide-react";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
@@ -52,10 +53,7 @@ const OnboardingModal = dynamic(
   () => import("@/components/growth/OnboardingModal").then((m) => m.OnboardingModal),
   { ssr: false },
 );
-const StreakWeek = dynamic(
-  () => import("@/components/growth/StreakWeek").then((m) => m.StreakWeek),
-  { ssr: false },
-);
+
 
 const NAV = [
   { href: "/play", label: "Play", icon: Swords },
@@ -229,11 +227,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 border-b border-white/5 bg-[var(--bg-void)]/94 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group" prefetch>
-            <span className="brand-mark flex h-8 w-8 items-center justify-center rounded-xl text-sm group-hover:scale-105 transition-transform will-change-transform">
-              Æ
-            </span>
+            <BrandMark
+              size={32}
+              priority
+              className="h-8 w-8 group-hover:scale-105 transition-transform will-change-transform"
+            />
             <div className="leading-tight hidden sm:block">
-              <div className="text-sm font-semibold tracking-wide">AETHER</div>
+              <div className="text-sm font-semibold tracking-wide">Aether Chess</div>
               <div className="text-[10px] text-[var(--text-dim)]">
                 Free analysis · scout deeper
               </div>
@@ -346,11 +346,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {chromeReady && (
-              <div className="hidden md:block">
-                <StreakWeek compact />
-              </div>
-            )}
             {chromeReady && <CommandPalette />}
             {chromeReady && <NotificationBell />}
             <Link
@@ -372,7 +367,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         {/* Fixed slot prevents CLS when engagement chrome hydrates */}
-        <div className="min-h-[36px] border-b border-white/5 bg-[#0f160f]/95">
+        <div className="min-h-[52px] border-b border-white/5 bg-[#0f160f]/95">
           {chromeReady ? <EngagementBar /> : (
             <div className="mx-auto max-w-7xl px-4 h-[36px]" aria-hidden />
           )}
@@ -390,7 +385,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <footer className="hidden lg:block border-t border-white/5 bg-[var(--bg-void)] content-auto">
         <div className="mx-auto max-w-7xl px-4 py-8 grid sm:grid-cols-4 gap-6 text-sm">
           <div>
-            <div className="font-semibold mb-2">Aether</div>
+            <div className="font-semibold mb-2">Aether Chess</div>
             <p className="text-xs text-[var(--text-dim)] leading-relaxed">
               Free chess analysis, scouting, training, and live play. No daily review cap.
             </p>

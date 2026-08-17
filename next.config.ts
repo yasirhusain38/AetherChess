@@ -53,6 +53,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: immutableYear }],
       },
       {
+        source: "/brand/:path*",
+        headers: [{ key: "Cache-Control", value: immutableYear }],
+      },
+      {
         source: "/og/:path*",
         headers: [{ key: "Cache-Control", value: staticDay }],
       },

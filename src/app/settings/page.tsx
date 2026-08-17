@@ -76,7 +76,7 @@ export default function SettingsPage() {
               </div>
               {session.user.provider && (
                 <div className="text-[11px] text-[var(--text-dim)] capitalize mt-0.5">
-                  Signed in with {session.user.provider}
+                  Signed in with {session.user.provider === "email" ? "email" : session.user.provider}
                 </div>
               )}
             </div>

@@ -138,6 +138,10 @@ export default function HomePage() {
             <Sparkles size={16} />
             Open Game Review
           </Link>
+          <Link href="/scout" prefetch className="btn btn-secondary !text-sm">
+            <Crosshair size={16} />
+            Scout
+          </Link>
           <Link href="/supercoach" prefetch={false} className="btn btn-ghost !text-sm">
             <Brain size={16} />
             Supercoach

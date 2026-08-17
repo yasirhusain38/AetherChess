@@ -20,6 +20,41 @@ function weekKeys(): string[] {
   });
 }
 
+export function StreakDays() {
+  const [days, setDays] = useState<string[]>([]);
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    const s = loadEngagement();
+    setDays(s.visitDays || []);
+    setToday(new Date().toISOString().slice(0, 10));
+    const on = () => {
+      const e = loadEngagement();
+      setDays(e.visitDays || []);
+    };
+    window.addEventListener("aether-engagement", on);
+    return () => window.removeEventListener("aether-engagement", on);
+  }, []);
+
+  return (
+    <div className="streak-week" aria-label="Weekly streak">
+      {weekKeys().map((k, i) => (
+        <span
+          key={k}
+          className={cn(
+            "streak-day",
+            days.includes(k) && "streak-day-on",
+            k === today && "streak-day-today",
+          )}
+          title={k}
+        >
+          {LABELS[i]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function StreakWeek({ compact }: { compact?: boolean }) {
   const [streak, setStreak] = useState(0);
   const [days, setDays] = useState<string[]>([]);

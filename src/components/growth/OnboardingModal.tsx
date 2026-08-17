@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Crosshair, Route, Sparkles, Swords, X } from "lucide-react";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { completeOnboarding, loadEngagement } from "@/lib/engagement";
 
 export function OnboardingModal() {
@@ -39,8 +40,8 @@ export function OnboardingModal() {
           <X size={18} />
         </button>
         <div className="text-center space-y-2">
-          <div className="brand-mark mx-auto h-12 w-12 rounded-2xl grid place-items-center text-lg">
-            Æ
+          <div className="mx-auto h-12 w-12">
+            <BrandMark size={48} className="h-12 w-12 rounded-2xl" />
           </div>
           <h2 className="text-xl font-semibold">Aether understands your chess</h2>
           <p className="text-sm text-[var(--text-muted)] leading-relaxed">

@@ -9,6 +9,7 @@ import {
   loadEngagement,
   type EngagementState,
 } from "@/lib/engagement";
+import { StreakDays } from "@/components/growth/StreakWeek";
 import { cn } from "@/lib/utils";
 
 export function EngagementBar() {
@@ -27,7 +28,7 @@ export function EngagementBar() {
 
   if (!e) {
     return (
-      <div className="mx-auto max-w-7xl px-4 h-[36px]" aria-hidden />
+      <div className="mx-auto max-w-7xl px-4 h-[52px]" aria-hidden />
     );
   }
 
@@ -39,16 +40,21 @@ export function EngagementBar() {
   return (
     <div className="bg-transparent">
       <div className="mx-auto max-w-7xl px-4 py-1.5 flex flex-wrap items-center gap-3 text-xs min-h-[36px]">
-        <div
-          className={cn(
-            "inline-flex items-center gap-1.5 font-semibold",
-            streakAtRisk ? "text-amber-300 animate-pulse-soft" : "text-amber-400",
-          )}
-          title="Loss aversion: don't break your streak"
-        >
-          <Flame size={14} className={streakAtRisk ? "text-rose-400" : ""} />
-          {e.streak > 0 ? `${e.streak} day streak` : "No streak yet"}
-          {streakAtRisk && <span className="font-normal text-rose-300">· play today to keep it</span>}
+        <div className="flex flex-col gap-1">
+          <div
+            className={cn(
+              "inline-flex items-center gap-1.5 font-semibold",
+              streakAtRisk ? "text-amber-300 animate-pulse-soft" : "text-amber-400",
+            )}
+            title="Loss aversion: don't break your streak"
+          >
+            <Flame size={14} className={streakAtRisk ? "text-rose-400" : ""} />
+            {e.streak > 0 ? `${e.streak} day streak` : "No streak yet"}
+            {streakAtRisk && (
+              <span className="font-normal text-rose-300">· play today to keep it</span>
+            )}
+          </div>
+          <StreakDays />
         </div>
 
         <div className="hidden sm:flex items-center gap-2 min-w-[8rem] flex-1 max-w-xs">
