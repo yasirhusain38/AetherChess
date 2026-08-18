@@ -3,8 +3,15 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { Shell } from "@/components/layout/Shell";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
-import { organizationJsonLd, webSiteJsonLd } from "@/lib/seo";
-import { SITE_URL } from "@/lib/site";
+import { siteGraphJsonLd } from "@/lib/seo";
+import {
+  FAVICON_PATH,
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  LOGO_PATH,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,42 +33,46 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Free Chess Analysis & AI Chess Coach | Aether",
-    template: "%s | Aether",
+    default: `${SITE_NAME} | ${HOME_TITLE}`,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "Unlimited free chess analysis, opponent scouting, Twin Bot practice, and an AI coach. Play free. Scout deeper.",
-  applicationName: "Aether",
+  description: HOME_DESCRIPTION,
+  applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
-  authors: [{ name: "Aether" }],
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "games",
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-96.png", sizes: "96x96", type: "image/png" },
+      { url: FAVICON_PATH, sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-    shortcut: "/icons/icon-192.png",
+    shortcut: FAVICON_PATH,
   },
   openGraph: {
     type: "website",
-    siteName: "Aether Chess",
-    title: "Free Chess Analysis & AI Chess Coach | Aether",
-    description:
-      "Unlimited free chess tools with pro-level opponent scouting and Twin Bot training.",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} | ${HOME_TITLE}`,
+    description: HOME_DESCRIPTION,
     url: SITE_URL,
-    images: [{ url: "/brand/aether-logo.jpeg", width: 1440, height: 1440, alt: "Aether Chess" }],
+    locale: "en_US",
+    images: [{ url: LOGO_PATH, width: 1440, height: 1440, alt: SITE_NAME }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Chess Analysis & AI Chess Coach | Aether",
-    description:
-      "Unlimited free chess tools with pro-level opponent scouting and Twin Bot training.",
-    images: ["/brand/aether-logo.jpeg"],
+    title: `${SITE_NAME} | ${HOME_TITLE}`,
+    description: HOME_DESCRIPTION,
+    images: [LOGO_PATH],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Aether",
+    title: SITE_NAME,
   },
   alternates: {
     canonical: SITE_URL,
@@ -85,8 +96,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const org = organizationJsonLd();
-  const site = webSiteJsonLd();
+  const graph = siteGraphJsonLd();
   return (
     <html
       lang="en"
@@ -106,11 +116,7 @@ export default function RootLayout({
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(site) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(graph) }}
         />
         <GoogleAnalytics />
         <AppProviders>

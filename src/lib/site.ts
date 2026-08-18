@@ -9,4 +9,12 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Aether Chess";
-export const DEFAULT_OG = "/brand/aether-logo.jpeg";
+export const SITE_ALTERNATE_NAME = "AetherChess";
+export const LOGO_PATH = "/brand/aether-logo.jpeg";
+export const LOGO_URL = `${SITE_URL}${LOGO_PATH}`;
+export const FAVICON_PATH = "/icons/icon-192.png";
+export const FAVICON_URL = `${SITE_URL}${FAVICON_PATH}`;
+export const DEFAULT_OG = LOGO_PATH;
+export const HOME_TITLE = "Free Chess Game Analysis & Review";
+export const HOME_DESCRIPTION =
+  "Free Chess Game Analysis & Review. Instantly generate detailed reports from Chess.com, Lichess, or PGN — accuracy, opening ID, best and worst moves, and eval graph.";

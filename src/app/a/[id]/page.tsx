@@ -7,9 +7,9 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const a = await getSharedAnalysis(id);
-  if (!a) return { title: "Analysis not found | Aether" };
+  if (!a) return { title: "Analysis not found" };
   return {
-    title: `${a.white} vs ${a.black} | Aether`,
+    title: `${a.white} vs ${a.black}`,
     description: `Shared game analysis · ${a.result}`,
   };
 }

@@ -8,9 +8,9 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const s = await getSharedStudy(id);
-  if (!s) return { title: "Study not found | Aether" };
+  if (!s) return { title: "Study not found" };
   return {
-    title: `${s.title} | Aether Study`,
+    title: s.title,
     description: s.description || `Shared chess study by ${s.author}`,
   };
 }

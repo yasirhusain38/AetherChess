@@ -10,19 +10,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const card = await getCard(id);
   if (!card) {
-    return { title: "Scout card not found | Aether" };
+    return { title: "Scout card not found" };
   }
   return {
-    title: `${card.username} — Oracle ${card.oracleScore} | Aether Scout`,
+    title: `${card.username} — Oracle ${card.oracleScore}`,
     description: card.shareText,
     openGraph: {
-      title: `Aether Scout: ${card.username}`,
+      title: `${card.username} — Aether Chess Scout`,
       description: card.shareText,
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: `Aether Scout: ${card.username}`,
+      title: `${card.username} — Aether Chess Scout`,
       description: card.shareText,
     },
   };

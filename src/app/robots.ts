@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
+      allow: ["/", "/brand/", "/icons/", "/favicon.ico", "/icon.png", "/apple-icon.png"],
       disallow: ["/api/", "/settings", "/fairplay", "/moderation", "/design"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
