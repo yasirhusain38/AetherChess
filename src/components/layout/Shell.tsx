@@ -28,6 +28,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { AdSkyScraper } from "@/components/ads/AdSkyScraper";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { ToastRewardHost } from "@/components/growth/ToastReward";
 import { touchSession } from "@/lib/engagement";
@@ -384,13 +385,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main
-        id="main"
-        key={pathname}
-        className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 pb-24 lg:pb-8 page-enter"
-      >
-        {children}
-      </main>
+      <div className="flex-1 mx-auto w-full max-w-[90rem] px-4 py-6 pb-24 lg:pb-8 flex gap-4 items-start">
+        <main
+          id="main"
+          key={pathname}
+          className="flex-1 min-w-0 max-w-7xl mx-auto page-enter"
+        >
+          {children}
+        </main>
+        <aside className="hidden xl:block w-[160px] shrink-0 sticky top-20">
+          <AdSkyScraper />
+        </aside>
+      </div>
 
       <footer className="hidden lg:block border-t border-white/5 bg-[var(--bg-void)] content-auto">
         <div className="mx-auto max-w-7xl px-4 py-8 grid sm:grid-cols-4 gap-6 text-sm">

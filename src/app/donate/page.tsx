@@ -13,8 +13,8 @@ export default function DonatePage() {
         </div>
         <h1 className="text-2xl sm:text-3xl font-semibold mt-1">Keep Aether Chess free</h1>
         <p className="text-sm text-[var(--text-muted)] mt-2 leading-relaxed">
-          Donations pay for hosting and keep game review, Scout, and training uncapped. Cards,
-          UPI, and netbanking go through Razorpay.
+          Donations pay for hosting and keep game review, Scout, and training uncapped. Amounts
+          are in US dollars, charged through Razorpay.
         </p>
       </div>
       <div className="panel p-5 space-y-3">

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HeartHandshake, Loader2, X } from "lucide-react";
 import { PAY_LINK } from "@/lib/payments/razorpayPublic";
 import { cn } from "@/lib/utils";
 
-const PRESETS = [49, 99, 199, 499];
+const PRESETS = [1, 3, 5, 10, 25];
 
 type RazorpaySuccess = {
   razorpay_payment_id: string;
@@ -28,10 +28,14 @@ function loadCheckout(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("No window"));
   if (window.Razorpay) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
+    );
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Could not load Razorpay")), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Could not load Razorpay")), {
+        once: true,
+      });
       return;
     }
     const s = document.createElement("script");
@@ -53,18 +57,36 @@ export function DonateButton({
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const [rupees, setRupees] = useState(99);
+  const [dollars, setDollars] = useState(5);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const amountRs = custom.trim() ? Number(custom) : rupees;
+  const amountUsd = custom.trim() ? Number(custom) : dollars;
+
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setMsg(null);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) {
+        setOpen(false);
+        setMsg(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, busy]);
 
   const pay = async () => {
     setMsg(null);
-    const rs = Math.round(amountRs);
-    if (!Number.isFinite(rs) || rs < 1) {
-      setMsg("Enter at least ₹1.");
+    const usd = Math.round(amountUsd * 100) / 100;
+    if (!Number.isFinite(usd) || usd < 1) {
+      setMsg("Enter at least $1.");
       return;
     }
     setBusy(true);
@@ -72,7 +94,7 @@ export function DonateButton({
       const orderRes = await fetch("/api/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: rs * 100, currency: "INR" }),
+        body: JSON.stringify({ amount: Math.round(usd * 100), currency: "USD" }),
       });
       const order = (await orderRes.json()) as {
         order_id?: string;
@@ -93,7 +115,7 @@ export function DonateButton({
       const rzp = new window.Razorpay({
         key,
         amount: order.amount,
-        currency: order.currency || "INR",
+        currency: order.currency || "USD",
         name: "Aether Chess",
         description: "Support free analysis, Scout, and training",
         order_id: order.order_id,
@@ -102,7 +124,7 @@ export function DonateButton({
         modal: {
           ondismiss: () => {
             setBusy(false);
-            setMsg("Checkout closed. You can try again anytime.");
+            setMsg(null);
           },
         },
         handler: async (response: RazorpaySuccess) => {
@@ -156,21 +178,33 @@ export function DonateButton({
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 bg-black/60">
-          <div className="panel w-full max-w-md p-5 space-y-4">
+        <div
+          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 bg-black/60"
+          onClick={close}
+          role="presentation"
+        >
+          <div
+            className="panel w-full max-w-md p-5 space-y-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="donate-title"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="section-title">Donate</div>
-                <h2 className="text-lg font-semibold mt-1">Support Aether Chess</h2>
+                <h2 id="donate-title" className="text-lg font-semibold mt-1">
+                  Support Aether Chess
+                </h2>
                 <p className="text-sm text-[var(--text-muted)] mt-1">
-                  Keep review, Scout, and training free. Pay securely with Razorpay.
+                  Keep review, Scout, and training free. Amounts are in US dollars.
                 </p>
               </div>
               <button
                 type="button"
                 className="btn btn-ghost !p-2"
-                aria-label="Close"
-                onClick={() => setOpen(false)}
+                aria-label="Close donate"
+                onClick={close}
               >
                 <X size={16} />
               </button>
@@ -181,30 +215,39 @@ export function DonateButton({
                 <button
                   key={n}
                   type="button"
-                  className={cn("chip", !custom && rupees === n && "chip-active")}
+                  className={cn("chip", !custom && dollars === n && "chip-active")}
                   onClick={() => {
-                    setRupees(n);
+                    setDollars(n);
                     setCustom("");
                   }}
                 >
-                  ₹{n}
+                  ${n}
                 </button>
               ))}
             </div>
             <label className="block space-y-1">
-              <span className="text-[10px] uppercase text-[var(--text-dim)]">Custom amount (INR)</span>
+              <span className="text-[10px] uppercase text-[var(--text-dim)]">Custom amount (USD)</span>
               <input
                 className="input !py-2"
-                inputMode="numeric"
-                placeholder="e.g. 150"
+                inputMode="decimal"
+                placeholder="e.g. 7.50"
                 value={custom}
-                onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))}
+                onChange={(e) => setCustom(e.target.value.replace(/[^\d.]/g, ""))}
               />
             </label>
 
-            <button type="button" className="btn btn-primary w-full" onClick={() => void pay()} disabled={busy}>
+            <button
+              type="button"
+              className="btn btn-primary w-full"
+              onClick={() => void pay()}
+              disabled={busy}
+            >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <HeartHandshake size={16} />}
-              Donate ₹{Number.isFinite(amountRs) && amountRs >= 1 ? Math.round(amountRs) : "—"}
+              Donate $
+              {Number.isFinite(amountUsd) && amountUsd >= 1 ? amountUsd.toFixed(2) : "—"}
+            </button>
+            <button type="button" className="btn btn-ghost w-full !text-sm" onClick={close}>
+              Back to site
             </button>
             <a
               href={PAY_LINK}

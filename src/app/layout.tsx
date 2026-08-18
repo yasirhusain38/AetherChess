@@ -106,6 +106,7 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://api.chess.com" />
         <link rel="dns-prefetch" href="https://lichess.org" />
         <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
+        <link rel="dns-prefetch" href="https://www.highperformanceformat.com" />
         <link rel="preconnect" href={SITE_URL} />
       </head>
       <body className="min-h-full">

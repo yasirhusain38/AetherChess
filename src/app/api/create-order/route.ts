@@ -28,12 +28,12 @@ export async function POST(req: Request) {
   const currency = (body.currency || "INR").toUpperCase();
   if (!Number.isFinite(amount) || amount < 100) {
     return NextResponse.json(
-      { error: "Minimum donation is ₹1 (100 paise)." },
+      { error: "Minimum donation is $1.00 (100 cents)." },
       { status: 400 },
     );
   }
-  if (currency !== "INR") {
-    return NextResponse.json({ error: "Only INR is accepted." }, { status: 400 });
+  if (currency !== "USD") {
+    return NextResponse.json({ error: "Only USD is accepted." }, { status: 400 });
   }
 
   try {
