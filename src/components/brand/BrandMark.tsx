@@ -1,9 +1,8 @@
 import Image from "next/image";
+import { LOGO_PATH } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-const LOGO = "/brand/aether-logo.jpeg";
-
-/** Official Aether knight-in-A mark. */
+/** Official Aether Chess logo (Downloads/Aether Chess Logo.jpeg). */
 export function BrandMark({
   size = 32,
   className,
@@ -15,7 +14,7 @@ export function BrandMark({
 }) {
   return (
     <Image
-      src={LOGO}
+      src={LOGO_PATH}
       alt="Aether Chess"
       width={size}
       height={size}

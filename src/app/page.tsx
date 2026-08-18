@@ -18,7 +18,7 @@ import {
   HomeLoop,
 } from "@/components/home/HomeClientWidgets";
 import { homeGraphJsonLd, pageMeta } from "@/lib/seo";
-import { HOME_DESCRIPTION, HOME_TITLE, SITE_NAME } from "@/lib/site";
+import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/site";
 
 export const metadata = pageMeta({
   title: HOME_TITLE,
@@ -120,10 +120,6 @@ export default function HomePage() {
       {/* Import-first hero */}
       <section className="max-w-3xl mx-auto space-y-6">
         <div className="text-center space-y-3">
-          <p className="text-sm font-semibold tracking-wide text-emerald-300">{SITE_NAME}</p>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
-            Official site · Free · Unlimited · No signup required to analyze
-          </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight leading-[1.1]">
             {HOME_TITLE}
           </h1>

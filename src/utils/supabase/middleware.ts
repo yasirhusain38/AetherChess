@@ -11,25 +11,28 @@ export async function updateSession(request: NextRequest) {
   const { url, key, configured } = supabasePublicConfig();
   if (!configured) return supabaseResponse;
 
-  const supabase = createServerClient(url, key, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
+  try {
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          supabaseResponse = NextResponse.next({
+            request,
+          });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options),
+          );
+        },
       },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options),
-        );
-      },
-    },
-  });
+    });
 
-  // Required so expired sessions are refreshed. Do not remove.
-  await supabase.auth.getUser();
-
-  return supabaseResponse;
+    // Required so expired sessions are refreshed. Do not remove.
+    await supabase.auth.getUser();
+    return supabaseResponse;
+  } catch {
+    return supabaseResponse;
+  }
 }
