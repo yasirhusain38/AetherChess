@@ -53,6 +53,10 @@ const OnboardingModal = dynamic(
   () => import("@/components/growth/OnboardingModal").then((m) => m.OnboardingModal),
   { ssr: false },
 );
+const DonateButton = dynamic(
+  () => import("@/components/donate/DonateButton").then((m) => m.DonateButton),
+  { ssr: false },
+);
 
 
 const NAV = [
@@ -343,9 +347,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
+            {chromeReady && <DonateButton />}
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {chromeReady && (
+              <span className="lg:hidden">
+                <DonateButton compact />
+              </span>
+            )}
             {chromeReady && <CommandPalette />}
             {chromeReady && <NotificationBell />}
             <Link
@@ -441,6 +451,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <li>
                 <Link href="/blog" prefetch={false} className="hover:text-white">
                   Blog
+                </Link>
+              </li>
+              <li>
+                <Link href="/donate" prefetch={false} className="hover:text-white">
+                  Donate
                 </Link>
               </li>
               <li>

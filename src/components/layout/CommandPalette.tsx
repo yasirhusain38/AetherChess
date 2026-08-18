@@ -8,6 +8,7 @@ import {
   Crosshair,
   Eye,
   GraduationCap,
+  HeartHandshake,
   Home,
   Medal,
   Newspaper,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 const COMMANDS = [
   { href: "/", label: "Home import", icon: Home, group: "Navigate", keywords: "landing chessigma analyze import" },
+  { href: "/donate", label: "Donate", icon: HeartHandshake, group: "Navigate", keywords: "donate support razorpay pay tip" },
   { href: "/review", label: "Game Review", icon: Sparkles, group: "Navigate", keywords: "chessigma report sigma clown accuracy analyze" },
   { href: "/analyze", label: "Legacy analyze", icon: Sparkles, group: "Navigate", keywords: "engine review pgn" },
   { href: "/journey", label: "Your journey", icon: Sparkles, group: "Navigate", keywords: "learn play analyze improve compete prepare master loop" },

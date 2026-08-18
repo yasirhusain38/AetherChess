@@ -63,6 +63,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/watch",
     "/signup",
     "/login",
+    "/donate",
   ];
 
   const now = new Date();
